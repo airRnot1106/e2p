@@ -1,9 +1,18 @@
 import { defineConfig } from "wxt";
-import { type BuildVariant, createManifest } from "./manifest";
+import type { UserConfig } from "wxt";
 
-const variant: BuildVariant = process.env.E2P_E2E === "1" ? "e2e" : "production";
+import { createManifest } from "./manifest";
+import type { BuildVariant } from "./manifest";
 
-export default defineConfig({
-  ...(variant === "e2e" ? { outDirTemplate: "{{browser}}-mv{{manifestVersion}}-e2e" } : {}),
+const variant: BuildVariant =
+  process.env.E2P_E2E === "1" ? "e2e" : "production";
+
+const config: UserConfig = {
   manifest: () => createManifest(variant),
-});
+};
+
+if (variant === "e2e") {
+  config.outDirTemplate = "{{browser}}-mv{{manifestVersion}}-e2e";
+}
+
+export default defineConfig(config);

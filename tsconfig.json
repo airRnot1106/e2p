@@ -11,10 +11,8 @@
     "scripts"
   ],
   "compilerOptions": {
-    "types": [
-      "node",
-      "chrome"
-    ],
-    "erasableSyntaxOnly": true
+    "types": ["node", "chrome"],
+    "erasableSyntaxOnly": true,
+    "strictNullChecks": true
   }
 }

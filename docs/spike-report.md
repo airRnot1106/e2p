@@ -9,7 +9,7 @@ The throwaway prototype lived in `prototype/`, which is not committed. Paths bel
 `prototype/oracle.mjs` judges one PDF from three angles.
 
 | Angle | How it is measured | Proposed pass criterion |
-|---|---|---|
+| --- | --- | --- |
 | Text | Compare `pdftotext` output with the element's `innerText` after NFKC normalization and whitespace removal. `tokenCoverage` is the share of whitespace-separated words that appear in the PDF | 1.0 for synthetic fixtures, and 0.95 or more for real sites |
 | Visual | Compare the PDF rasterized with `pdftoppm -r 192` against `locator.screenshot` (DPR 2). Align each 128-pixel band within ±4 pixels, then sum the share of differing pixels reported by pixelmatch (threshold 0.1) | 0.02 or less overall, and 0.06 or less for the worst band |
 | Structure | `qpdf --check`, page count from `pdfinfo`, `/URI` annotations | qpdf reports no errors or warnings, and the fit policy produces one page |
@@ -68,7 +68,7 @@ The alternative is `window.print()`, which opens the print dialog and has the us
 ### 2. Isolating the element
 
 | Approach | What it does | Result |
-|---|---|---|
+| --- | --- | --- |
 | hide (print CSS) | Set siblings of every ancestor to `display:none` under `@media print` | The site's own print stylesheet takes effect. On Wikipedia, link URLs were appended to the text and "(33 years ago)" and "View template" disappeared. MDN shrank by 845 CSS px in height |
 | hide-screen | Same isolation under `@media screen`, then print after forcing screen media with `Emulation.setEmulatedMedia` | Best on real sites, with GitHub at 0.0016, Wikipedia at 0.0118, and text at 0.975 to 1.0 |
 | clone | Replace the document with a copy that has computed styles inlined | Broke on GitHub (0.0923) and Wikipedia (0.0657). Closed shadow DOM appeared only because the page's custom element upgraded the copy again, not because of the inlining |
@@ -100,7 +100,7 @@ hide-screen is recommended. clone won only on the responsive fixture, and sectio
 ### 5. Picker
 
 | Approach | Result |
-|---|---|
+| --- | --- |
 | CDP `Overlay.setInspectMode` | Works, but always selects the innermost element. In the test it picked `strong` instead of the card. The debugger must stay attached for the whole selection, so the infobar stays visible. Evidence: `prototype/out/spike-picker-hover.png` |
 | Custom content script | Free to design moving to parent or child and cancelling. The debugger is attached only for the moment the PDF is generated |
 
@@ -133,7 +133,7 @@ Procedure (script `prototype/lab-wasm.mjs`, output in `prototype/out/wasm/`):
 4. Crop the output to the element width and judge it with the same oracle as the Chrome path.
 
 | Fixture | Text | Visual (banded) | Pages | Visual on the Chrome path |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | grid-flex | 0.833 ("flex" extracted as "ex") | 0.0125 | 1 | 0.0013 |
 | tall | 1.0 | 0.0909 | 1 | 0.0036 |
 | dark | 1.0 | 0.0386 | 1 | 0.0010 |
