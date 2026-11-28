@@ -10,9 +10,7 @@
     "test"
   ],
   "compilerOptions": {
-    "types": [
-      "node",
-      "chrome"
-    ]
+    "types": ["node", "chrome"],
+    "strictNullChecks": true
   }
 }

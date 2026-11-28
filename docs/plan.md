@@ -34,7 +34,7 @@ PR0 scaffold
 ```
 
 | PR | Depends on | Files touched | Changes interaction (review required) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | PR0 | none | `package.json`, `pnpm-workspace.yaml`, `tsconfig.json`, `wxt.config.ts`, `manifest.ts`, `entrypoints/background.ts`, `vitest.config.ts`, `playwright.config.ts`, `test/*` | No |
 | PR1 | PR0 | `test/oracle/*`, `test/fixtures/*`, `test/fixture-server.ts`, `scripts/snapshot-real-sites.ts` | No |
 | PR2 | PR1 | `lib/types.ts`, `lib/content/isolate.ts`, `test/e2e/isolate.spec.ts` | No |
@@ -64,19 +64,33 @@ A is chosen, for three reasons.
 ```ts
 type TabId = number & { readonly __brand: "TabId" };
 type CssSelector = string & { readonly __brand: "CssSelector" };
-type CssRect = { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+type CssRect = {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+};
 
 type Target = { readonly tabId: TabId; readonly selector: CssSelector };
 
-type IsolatedLayout = { readonly paperWidthPx: number; readonly paperHeightPx: number; readonly crop: CssRect };
+type IsolatedLayout = {
+  readonly paperWidthPx: number;
+  readonly paperHeightPx: number;
+  readonly crop: CssRect;
+};
 
 type CaptureError =
   | { readonly kind: "restricted-page"; readonly url: string }
   | { readonly kind: "target-gone"; readonly selector: CssSelector }
-  | { readonly kind: "debugger-detached"; readonly reason: `${chrome.debugger.DetachReason}` }
+  | {
+      readonly kind: "debugger-detached";
+      readonly reason: `${chrome.debugger.DetachReason}`;
+    }
   | { readonly kind: "page-count-mismatch"; readonly pages: number };
 
-type CaptureResult = { readonly kind: "ok"; readonly pdf: Uint8Array } | { readonly kind: "error"; readonly error: CaptureError };
+type CaptureResult =
+  | { readonly kind: "ok"; readonly pdf: Uint8Array }
+  | { readonly kind: "error"; readonly error: CaptureError };
 
 type ToContentScript =
   | { readonly type: "isolate"; readonly selector: CssSelector }
@@ -91,7 +105,7 @@ type ToServiceWorker =
 ### Execution contexts
 
 | Context | Owns |
-|---|---|
+| --- | --- |
 | content script | `picker.ts` is the selection UI, with its overlay in a closed shadow root. `selector.ts` generates a unique selector. `isolate.ts` marks the DOM, injects `<style>`, measures, and restores, and calling it twice gives the same result |
 | service worker | `printer.ts` wraps each capture in `withDebugger(tabId, fn)`, which always detaches. It calls `setEmulatedMedia` and then `printToPDF`, checks the PDF page count, and reprints with more height if the count is wrong. `crop.ts` sets MediaBox and CropBox with pdf-lib. `session.ts` is the state machine that moves from idle to picking, capturing, saving, and back to idle, and every failure path goes through restore and detach |
 | offscreen document | Not used. pdf-lib runs inside the service worker, and the PDF is saved by passing a data URL to `chrome.downloads` |
@@ -99,7 +113,7 @@ type ToServiceWorker =
 ### Minimal permissions
 
 | Permission | Purpose |
-|---|---|
+| --- | --- |
 | `activeTab` | Temporary access to the tab where the user started the extension |
 | `scripting` | Injecting the content script |
 | `debugger` | `printToPDF` and `setEmulatedMedia` |
