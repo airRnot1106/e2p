@@ -142,8 +142,8 @@ export const CALIBRATION: Readonly<Record<OsFamily, CalibrationRecord>> = {
     measurement: {
       runs: 3,
       source:
-        "phase-1 ubuntu-latest CI run (3 repetitions), judged by this oracle on macOS; needs confirmation from the next CI run",
-      confirmed: false,
+        "phase-1 ubuntu-latest CI run (3 repetitions), judged by this oracle on macOS; confirmed by CI run 46134426249 on commit 9abd9c1, judged on ubuntu-latest",
+      confirmed: true,
     },
     wordYBand: {
       min: -0.062,

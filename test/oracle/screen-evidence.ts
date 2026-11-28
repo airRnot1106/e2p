@@ -74,6 +74,10 @@ const collectVisibleChars = (
     while (e) {
       const cs = getComputedStyle(e);
 
+      if (Number(cs.opacity) === 0) {
+        return null;
+      }
+
       if (cs.overflowX !== "visible" || cs.overflowY !== "visible") {
         const r = e.getBoundingClientRect();
         const left = r.left + e.clientLeft - originX;
@@ -108,12 +112,16 @@ const collectVisibleChars = (
 
     const cs = getComputedStyle(parent);
 
-    if (cs.visibility !== "visible" || Number(cs.opacity) === 0) {
+    if (cs.visibility !== "visible") {
       return;
     }
 
     const s = node.data;
-    let parentClip: readonly [number, number, number, number] | undefined;
+
+    let parentClip:
+      | readonly [number, number, number, number]
+      | null
+      | undefined;
 
     for (let i = 0; i < s.length;) {
       const len = (s.codePointAt(i) ?? 0) > 0xff_ff ? 2 : 1;
@@ -136,6 +144,10 @@ const collectVisibleChars = (
           ];
 
           parentClip ??= clipFor(parent);
+
+          if (!parentClip) {
+            return;
+          }
 
           const cx = (box[0] + box[2]) / 2;
           const cy = (box[1] + box[3]) / 2;

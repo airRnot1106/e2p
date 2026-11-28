@@ -254,6 +254,14 @@ describe("the element PDF oracle", () => {
       );
     });
 
+    it("leaves out text inside a transparent wrapper", async () => {
+      const screen = await screenOf(findFixture("shadow"));
+
+      expect(screen.chars.map((c) => c.char).join("")).not.toContain(
+        normalizeText("TRANSPARENT WRAPPER")
+      );
+    });
+
     it("finds links exactly on the fixtures the link mutations name", async () => {
       const linkCounts = await Promise.all(
         fixtures.map(async (f) => {

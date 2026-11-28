@@ -189,7 +189,7 @@ Scroll containers are captured as seen on screen. In `fixed-sticky`, only the ro
 - [ ] unit: check that `crop.ts` sets MediaBox and CropBox and that the result passes qpdf
 - [ ] live: call `capture` from the service worker and meet the oracle criteria on every fixture
   - Synthetic fixtures: every policy clause holds under the calibration for the OS family and the fixture's override
-  - Real sites (`pnpm smoke:real`, manual): text 0.95 or more, and MDN's visual difference does not exceed its current value (0.05)
+  - Real sites (`pnpm smoke:real`, manual): every visible character is selectable text, as on synthetic fixtures. Only the graphics limits are relaxed, and MDN's visual difference does not exceed its current value (0.05)
   - `shadow` fits on one page
   - Text is extractable from Wikipedia's infobox (`float: right`)
 - [ ] perf: median time from calling `capture` to receiving the PDF on `tall` and the GitHub README (5 runs each). This PR sets the baseline, and later PRs fail at more than 1.5 times it
@@ -231,8 +231,8 @@ Scroll containers are captured as seen on screen. In `fixed-sticky`, only the ro
   - A visual difference remains, and its cause is unknown. The spike measured about 0.05 on one article. On 2026-11-28, `pnpm smoke:real` measured 0.0432 overall and 0.618 in the worst band on the `aspect-ratio` article, before text was masked.
   - MDN also generates playground and issue-report URLs per page load, so `links-preserved` differs between any two loads of the same article and is informational on real sites.
   - PR3 checks only that the masked graphics difference does not exceed the current value.
-- **Linux calibration is not confirmed**
-  - The Linux limits come from the phase-1 ubuntu-latest run, whose PDFs were judged by this oracle on macOS with poppler 26.11. Ubuntu ships poppler 26.01. The next CI run on ubuntu-latest has to confirm them.
+- **The `shrink` mutant is unsettled on Linux**
+  - The Linux limits come from the phase-1 ubuntu-latest run, whose PDFs were judged by this oracle on macOS with poppler 26.11. Ubuntu ships poppler 26.01. CI run 46134426249 on commit 9abd9c1 passed the `test` job on ubuntu-latest, which confirms them.
   - The `shrink` mutant zooms the target to 0.97, and the clauses it fails besides `single-page-fit` depend on font rendering. Its outcome on `text-selectable`, `words-in-place`, and `graphics-match` is left unsettled on Linux until a Linux run measures it.
 - **What the measurement cannot see**
   - Words are compared by their edges, so a glyph misplaced inside a word goes unnoticed.
