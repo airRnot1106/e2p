@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>inner-scroll</title>
+<style>
+  body {
+    font-family: -apple-system, "Hiragino Sans", sans-serif;
+    margin: 0;
+  }
+  main {
+    height: 100vh;
+    overflow: auto;
+  }
+  .spacer {
+    height: 2000px;
+    background: #eee;
+  }
+  .card {
+    width: 400px;
+    padding: 16px;
+    background: hsl(120, 60%, 90%);
+  }
+</style>
+<main>
+  <div class="spacer">上の余白</div>
+  <div class="card">
+    <strong>内側のカード</strong>
+    <p>内側のスクロール領域の中の要素</p>
+  </div>
+  <div class="spacer">下の余白</div>
+</main>

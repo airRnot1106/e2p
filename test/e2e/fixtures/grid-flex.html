@@ -1,0 +1,112 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>grid-flex</title>
+<style>
+  body {
+    font-family: -apple-system, "Hiragino Sans", sans-serif;
+    margin: 0;
+    padding: 24px;
+    background: #fff;
+    color: #222;
+  }
+  .chrome {
+    background: #eee;
+    padding: 12px;
+    margin-bottom: 16px;
+  }
+</style>
+<div class="chrome">ヘッダー（対象外）</div>
+<section
+  data-e2p-target
+  style="
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    width: 900px;
+  "
+>
+  <div
+    style="
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: hsl(50, 60%, 90%);
+      padding: 12px;
+      border-radius: 8px;
+      min-height: 120px;
+    "
+  >
+    <strong>カード 1</strong><span>flex 子要素</span
+    ><a href="https://example.com/card/1">リンク 1</a>
+  </div>
+  <div
+    style="
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: hsl(100, 60%, 90%);
+      padding: 12px;
+      border-radius: 8px;
+      min-height: 120px;
+    "
+  >
+    <strong>カード 2</strong><span>flex 子要素</span
+    ><a href="https://example.com/card/2">リンク 2</a>
+  </div>
+  <div
+    style="
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: hsl(150, 60%, 90%);
+      padding: 12px;
+      border-radius: 8px;
+      min-height: 120px;
+    "
+  >
+    <strong>カード 3</strong><span>flex 子要素</span
+    ><a href="https://example.com/card/3">リンク 3</a>
+  </div>
+  <div
+    style="
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: hsl(200, 60%, 90%);
+      padding: 12px;
+      border-radius: 8px;
+      min-height: 120px;
+    "
+  >
+    <strong>カード 4</strong><span>flex 子要素</span
+    ><a href="https://example.com/card/4">リンク 4</a>
+  </div>
+  <div
+    style="
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: hsl(250, 60%, 90%);
+      padding: 12px;
+      border-radius: 8px;
+      min-height: 120px;
+    "
+  >
+    <strong>カード 5</strong><span>flex 子要素</span
+    ><a href="https://example.com/card/5">リンク 5</a>
+  </div>
+  <div
+    style="
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: hsl(300, 60%, 90%);
+      padding: 12px;
+      border-radius: 8px;
+      min-height: 120px;
+    "
+  >
+    <strong>カード 6</strong><span>flex 子要素</span
+    ><a href="https://example.com/card/6">リンク 6</a>
+  </div>
+</section>
