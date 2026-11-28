@@ -7,7 +7,7 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-node@v7.1.0'
         - 'pnpm/action-setup@v6.1.1'
-    '.github/workflows/pullfrog.yaml':
+    '.github/workflows/pullfrog.yml':
         - 'actions/checkout@v6.1.0'
         - 'pullfrog/pullfrog@v0.1.150'
 dependencies:

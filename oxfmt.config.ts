@@ -5,6 +5,6 @@ export default defineConfig({
   ...ultracite,
   ignorePatterns: [
     ...ultracite.ignorePatterns,
-    ".github/workflows/pullfrog.yaml",
+    ".github/workflows/pullfrog.yml",
   ],
 });
