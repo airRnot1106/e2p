@@ -7,7 +7,6 @@
     "dev": "wxt",
     "build": "wxt build",
     "build:e2e": "E2P_E2E=1 wxt build",
-    "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "pnpm build:e2e && playwright test",
     "check": "ultracite check",

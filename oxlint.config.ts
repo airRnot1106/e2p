@@ -10,5 +10,5 @@ export default defineConfig({
   extends: [core, vitest, playwright, landmines, antiSlop],
   ignorePatterns: core.ignorePatterns,
   jsPlugins: landmines.jsPlugins,
-  options: { typeAware: true },
+  options: { typeAware: true, typeCheck: true },
 });
