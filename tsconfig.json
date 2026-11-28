@@ -7,11 +7,12 @@
     "manifest.ts",
     "wxt.config.ts",
     "vitest.config.ts",
-    "playwright.config.ts",
-    "test"
+    "test",
+    ".claude/skills/verify-e2p/scripts"
   ],
   "compilerOptions": {
     "types": ["node", "chrome"],
+    "erasableSyntaxOnly": true,
     "strictNullChecks": true
   }
 }
