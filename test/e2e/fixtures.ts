@@ -1,13 +1,11 @@
 import { type BrowserContext, chromium, test as base, type Worker } from "@playwright/test";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import path from "node:path";
 
 const extensionDir = path.resolve(".output/chrome-mv3-e2e");
 
 export const test = base.extend<{ context: BrowserContext; serviceWorker: Worker }>({
   context: async ({}, use) => {
-    const context = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(), "e2p-e2e-")), {
+    const context = await chromium.launchPersistentContext("", {
       channel: "chromium",
       args: [`--disable-extensions-except=${extensionDir}`, `--load-extension=${extensionDir}`],
     });
