@@ -18,6 +18,7 @@ e2p is a Chrome extension (MV3) that saves an element the user picks as a vector
 - **D2.** Paper size always fits the element (fit). No PR7.
 - **D3.** Start only from the toolbar button. Only one element can be selected. No `contextMenus` or `commands`.
 - **D4.** Personal use. Chrome Web Store review is out of scope.
+- **D5.** The PDF keeps 8 CSS px of padding around the element by default, because text, shadows, and outlines often paint outside the element's border box. The padding shows the page's background. An element flush against the right edge of the viewport gets no right padding, because the paper stays as wide as the viewport.
 
 Because of D3, E2E tests cannot reproduce the start action: Playwright cannot press the toolbar button. The E2E build alone therefore adds `host_permissions: ["http://localhost/*", "http://127.0.0.1/*"]`, and tests call the service worker's start handler directly. The production manifest does not get these permissions. A PR0 unit test checks that the two manifests differ only in this field.
 

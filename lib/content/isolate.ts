@@ -1,3 +1,4 @@
+import { CROP_PADDING_PX } from "../crop-padding";
 import type { CssSelector, ToServiceWorker } from "../types";
 
 const HIDE = "data-e2p-hide";
@@ -37,8 +38,6 @@ const scrolledAncestors = (target: Element) => {
 
 interface Applied {
   readonly style: HTMLStyleElement;
-  readonly target: Isolatable;
-  readonly targetStyle: string | null;
   readonly scroll: readonly ScrollPosition[];
 }
 
@@ -97,12 +96,6 @@ export const restore = () => {
 
   applied.style.remove();
 
-  if (applied.targetStyle === null) {
-    applied.target.removeAttribute("style");
-  } else {
-    applied.target.setAttribute("style", applied.targetStyle);
-  }
-
   for (const { scroller, left, top } of applied.scroll) {
     scroller.scrollTo({ left, top, behavior: "instant" });
   }
@@ -111,12 +104,37 @@ export const restore = () => {
 };
 
 // WARNING: a first child's top margin collapses through the target and pushes its border box below the origin
-const alignTop = (target: Isolatable) => {
+const placeAtPadding = (target: Isolatable, style: HTMLStyleElement) => {
+  const nudge = (property: string, px: number) => {
+    style.append(
+      `@media screen { [${TARGET}] { ${property}: ${px}px !important } }`
+    );
+  };
+
   const top = target.getBoundingClientRect().top + scrollY;
 
-  if (top) {
-    target.style.setProperty("margin-top", `${-top}px`, "important");
+  if (top !== CROP_PADDING_PX) {
+    nudge("margin-top", CROP_PADDING_PX - top);
   }
+
+  const left = target.getBoundingClientRect().left + scrollX;
+
+  if (left < CROP_PADDING_PX) {
+    nudge("margin-left", CROP_PADDING_PX - left);
+  }
+};
+
+const paddedCrop = (rect: DOMRect) => {
+  const left = Math.max(0, rect.left + scrollX - CROP_PADDING_PX);
+  const right = Math.min(innerWidth, rect.right + scrollX + CROP_PADDING_PX);
+  const top = rect.top + scrollY - CROP_PADDING_PX;
+
+  return {
+    x: left,
+    y: top,
+    width: right - left,
+    height: rect.height + 2 * CROP_PADDING_PX,
+  };
 };
 
 const isIsolatable = (element: Element | null): element is Isolatable =>
@@ -138,8 +156,6 @@ export const isolate = async (selector: CssSelector) => {
 
   applied = {
     style,
-    target,
-    targetStyle: target.getAttribute("style"),
     scroll: scrolledAncestors(target),
   };
   mark(target);
@@ -147,16 +163,9 @@ export const isolate = async (selector: CssSelector) => {
 
   await nextFrame();
   await nextFrame();
-  alignTop(target);
+  placeAtPadding(target, style);
 
-  const rect = target.getBoundingClientRect();
-
-  const crop = {
-    x: rect.left + scrollX,
-    y: rect.top + scrollY,
-    width: rect.width,
-    height: rect.height,
-  };
+  const crop = paddedCrop(target.getBoundingClientRect());
 
   return {
     type: "isolated",

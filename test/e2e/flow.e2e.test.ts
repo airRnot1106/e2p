@@ -15,6 +15,7 @@ import {
 } from "pdf-lib";
 import { z } from "zod";
 
+import { CROP_PADDING_PX } from "../../lib/crop-padding";
 import { expect, test } from "./extension.fixture";
 
 const fixturesDir = path.resolve("test/e2e/fixtures");
@@ -195,8 +196,14 @@ test("picking a card heading and moving up once saves the card as a one-page PDF
   ]);
 
   const size = await firstPageSize(readFileSync(file));
-  expect(size.width).toBeCloseTo((card?.width ?? 0) * PT_PER_CSS_PX, 0);
-  expect(size.height).toBeCloseTo((card?.height ?? 0) * PT_PER_CSS_PX, 0);
+  expect(size.width).toBeCloseTo(
+    ((card?.width ?? 0) + 2 * CROP_PADDING_PX) * PT_PER_CSS_PX,
+    0
+  );
+  expect(size.height).toBeCloseTo(
+    ((card?.height ?? 0) + 2 * CROP_PADDING_PX) * PT_PER_CSS_PX,
+    0
+  );
 
   expect(await page.evaluate(() => document.documentElement.outerHTML)).toBe(
     domBefore
