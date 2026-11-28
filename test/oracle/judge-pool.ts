@@ -1,27 +1,48 @@
 import { availableParallelism } from "node:os";
 import { Worker } from "node:worker_threads";
 
-import type { Fixture } from "./fixture-catalog.ts";
-import type { Golden } from "./golden.ts";
-import type { Verdict } from "./judge.ts";
+import type { Calibration } from "./calibration.ts";
+import type { ScreenEvidence } from "./evidence.ts";
+import type { Equivalence } from "./judge.ts";
+import type { PolicyVerdict } from "./policy.ts";
 
-export interface JudgeRequest {
-  readonly id: number;
-  readonly pdfPath: string;
-  readonly fixture: Pick<Fixture, "fuzzy" | "expect">;
-  readonly golden: Golden;
-}
+export type JudgeTask =
+  | {
+      readonly op: "judge";
+      readonly pdfPath: string;
+      readonly screen: ScreenEvidence;
+      readonly calibration: Calibration;
+    }
+  | {
+      readonly op: "compare";
+      readonly pdfPath: string;
+      readonly otherPdfPath: string;
+      readonly screen: ScreenEvidence;
+      readonly calibration: Calibration;
+    };
+
+export type JudgeRequest = JudgeTask & { readonly id: number };
+
+export type JudgeResult =
+  | { readonly op: "judge"; readonly verdict: PolicyVerdict }
+  | { readonly op: "compare"; readonly equivalence: Equivalence };
 
 export type JudgeResponse =
-  | { readonly id: number; readonly verdict: Verdict }
+  | { readonly id: number; readonly result: JudgeResult }
   | { readonly id: number; readonly error: string };
 
 export interface JudgePool {
   readonly judge: (
     pdfPath: string,
-    fixture: Pick<Fixture, "fuzzy" | "expect">,
-    golden: Golden
-  ) => Promise<Verdict>;
+    screen: ScreenEvidence,
+    calibration: Calibration
+  ) => Promise<PolicyVerdict>;
+  readonly compare: (
+    pdfPath: string,
+    otherPdfPath: string,
+    screen: ScreenEvidence,
+    calibration: Calibration
+  ) => Promise<Equivalence>;
   readonly close: () => Promise<void>;
 }
 
@@ -31,7 +52,7 @@ export const createJudgePool = (
 ) => {
   const pending = new Map<
     number,
-    { resolve: (v: Verdict) => void; reject: (e: Error) => void }
+    { resolve: (r: JudgeResult) => void; reject: (e: Error) => void }
   >();
 
   const inFlight = new Map<Worker, number>();
@@ -56,7 +77,7 @@ export const createJudgePool = (
 
   const settle = (
     id: number,
-    outcome: { verdict: Verdict } | { error: Error }
+    outcome: { result: JudgeResult } | { error: Error }
   ) => {
     const p = pending.get(id);
 
@@ -69,7 +90,7 @@ export const createJudgePool = (
     if ("error" in outcome) {
       p.reject(outcome.error);
     } else {
-      p.resolve(outcome.verdict);
+      p.resolve(outcome.result);
     }
   };
 
@@ -81,7 +102,7 @@ export const createJudgePool = (
       inFlight.delete(worker);
       settle(
         r.id,
-        "error" in r ? { error: new Error(r.error) } : { verdict: r.verdict }
+        "error" in r ? { error: new Error(r.error) } : { result: r.result }
       );
       idle.push(worker);
       dispatch();
@@ -109,22 +130,42 @@ export const createJudgePool = (
     idle.push(spawn());
   }
 
+  const run = async (task: JudgeTask) => {
+    const { promise, resolve, reject } = Promise.withResolvers<JudgeResult>();
+    const id = nextId;
+
+    nextId += 1;
+    pending.set(id, { resolve, reject });
+    queue.push({ ...task, id });
+    dispatch();
+
+    return await promise;
+  };
+
   const pool: JudgePool = {
-    judge: async (pdfPath, fixture, golden) => {
-      const { promise, resolve, reject } = Promise.withResolvers<Verdict>();
-      const id = nextId;
+    judge: async (pdfPath, screen, calibration) => {
+      const result = await run({ op: "judge", pdfPath, screen, calibration });
 
-      nextId += 1;
-      pending.set(id, { resolve, reject });
-      queue.push({
-        id,
+      if (result.op !== "judge") {
+        throw new Error(`a judge task returned a ${result.op} result`);
+      }
+
+      return result.verdict;
+    },
+    compare: async (pdfPath, otherPdfPath, screen, calibration) => {
+      const result = await run({
+        op: "compare",
         pdfPath,
-        fixture: { fuzzy: fixture.fuzzy, expect: fixture.expect },
-        golden,
+        otherPdfPath,
+        screen,
+        calibration,
       });
-      dispatch();
 
-      return await promise;
+      if (result.op !== "compare") {
+        throw new Error(`a compare task returned a ${result.op} result`);
+      }
+
+      return result.equivalence;
     },
     close: async () => {
       closed = true;

@@ -17,6 +17,17 @@ export const newContext = async (browser: Browser) =>
     colorScheme: "light",
   });
 
+export const nextFrames = async (page: Page) => {
+  await page.evaluate(async () => {
+    const { promise, resolve } = Promise.withResolvers<number>();
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(resolve);
+    });
+    await promise;
+  });
+};
+
 const scrollThroughTarget = async (target: Locator) => {
   await target.evaluate(async (t) => {
     const top = t.getBoundingClientRect().top + scrollY;
@@ -80,14 +91,8 @@ export const openTarget = async (
   );
   await page.evaluate(async () => {
     await document.fonts.ready;
-
-    const { promise, resolve } = Promise.withResolvers<number>();
-
-    requestAnimationFrame(() => {
-      requestAnimationFrame(resolve);
-    });
-    await promise;
   });
+  await nextFrames(page);
 
   return target;
 };

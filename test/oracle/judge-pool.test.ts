@@ -1,25 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import type { Fixture } from "./fixture-catalog.ts";
-import type { Golden } from "./golden.ts";
+import { calibrationFor } from "./calibration.ts";
+import type { ScreenEvidence } from "./evidence.ts";
 import { createJudgePool } from "./judge-pool.ts";
 
-const fixture: Pick<Fixture, "fuzzy" | "expect"> = {
-  fuzzy: { maxOverall: 0, maxWorstBand: 0, minTokenCoverage: 1 },
-  expect: { pages: 1 },
+const screen: ScreenEvidence = {
+  size: { width: 0, height: 0 },
+  chars: [],
+  links: [],
+  mustContain: [],
+  ignoreRects: [],
+  screenshot: new Uint8Array(),
 };
 
-const golden: Golden = {
-  refPngPath: "",
-  expected: {
-    text: "",
-    mustContain: [],
-    links: [],
-    ignoreRects: [],
-    size: { width: 0, height: 0 },
-    fonts: [],
-  },
-};
+const calibration = calibrationFor("darwin");
 
 describe(createJudgePool, () => {
   it("fails only the request of a crashing worker, and keeps judging", async () => {
@@ -29,16 +23,16 @@ describe(createJudgePool, () => {
     );
 
     try {
-      const healthy = pool.judge("ok-1", fixture, golden);
-      const crashed = pool.judge("crash", fixture, golden);
-      const queued = pool.judge("ok-2", fixture, golden);
+      const healthy = pool.judge("ok-1", screen, calibration);
+      const crashed = pool.judge("crash", screen, calibration);
+      const queued = pool.judge("ok-2", screen, calibration);
 
       await expect(crashed).rejects.toThrow("worker crashed");
       await expect(healthy).resolves.toMatchObject({ pass: true });
       await expect(queued).resolves.toMatchObject({ pass: true });
-      await expect(pool.judge("ok-3", fixture, golden)).resolves.toMatchObject({
-        pass: true,
-      });
+      await expect(
+        pool.judge("ok-3", screen, calibration)
+      ).resolves.toMatchObject({ pass: true });
     } finally {
       await pool.close();
     }

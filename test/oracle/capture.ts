@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
 
-import { openTarget, TARGET_SELECTOR } from "./page.ts";
+import { nextFrames, openTarget, TARGET_SELECTOR } from "./page.ts";
+import { PT_PER_CSS_PX } from "./pdf-evidence.ts";
 
 export interface CaptureOptions {
   readonly media: "screen" | "print";
@@ -11,6 +12,7 @@ export interface CaptureOptions {
   readonly cropX: "element" | "origin";
   readonly contentShiftPx: { readonly x: number; readonly y: number };
   readonly output: "vector" | "raster";
+  readonly printBackground: boolean;
 }
 
 export const DEFAULT_CAPTURE: CaptureOptions = {
@@ -21,10 +23,10 @@ export const DEFAULT_CAPTURE: CaptureOptions = {
   cropX: "element",
   contentShiftPx: { x: 0, y: 0 },
   output: "vector",
+  printBackground: true,
 };
 
 const REPRINT_SLACK_PX = 300;
-const PT_PER_CSS_PX = 0.75;
 
 interface Layout {
   readonly x: number;
@@ -50,7 +52,7 @@ const isolate = ({
     throw new Error(`no element matches ${selector}`);
   }
 
-  const { width } = t.getBoundingClientRect();
+  const { width } = getComputedStyle(t);
 
   for (
     let el: HTMLElement | null = t;
@@ -79,7 +81,7 @@ const isolate = ({
     [data-e2p-hide] { display: none !important }
     html { height: auto !important }
     html, body, [data-e2p-anc] { margin: 0 !important; padding: 0 !important; border: 0 !important; min-height: 0 !important; height: auto !important; position: static !important; transform: none !important }
-    ${selector} { margin: 0 !important; width: ${width}px !important; box-sizing: border-box !important; max-width: none !important; min-width: 0 !important }
+    ${selector} { margin: 0 !important; width: ${width} !important; max-width: none !important; min-width: 0 !important }
   }`;
   document.head.append(style);
 };
@@ -176,7 +178,7 @@ const printUntilOnePage = async (
     width: `${layout.viewportWidth}px`,
     height: `${height}px`,
     margin: { top: 0, right: 0, bottom: 0, left: 0 },
-    printBackground: true,
+    printBackground: options.printBackground,
   });
 
   const doc = await PDFDocument.load(pdf);
@@ -214,14 +216,7 @@ export const capture = async (
     hideFixed: options.hideFixed,
   });
   await page.emulateMedia({ media: options.media });
-  await page.evaluate(async () => {
-    const { promise, resolve } = Promise.withResolvers<number>();
-
-    requestAnimationFrame(() => {
-      requestAnimationFrame(resolve);
-    });
-    await promise;
-  });
+  await nextFrames(page);
   await page.evaluate(alignTargetTop, TARGET_SELECTOR);
   const layout = await page.evaluate(measure, TARGET_SELECTOR);
 

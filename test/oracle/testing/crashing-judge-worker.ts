@@ -14,7 +14,10 @@ port.on("message", ({ id, pdfPath }: JudgeRequest) => {
   }
 
   setTimeout(() => {
-    const response: JudgeResponse = { id, verdict: { pass: true, checks: [] } };
+    const response: JudgeResponse = {
+      id,
+      result: { op: "judge", verdict: { pass: true, clauses: [] } },
+    };
 
     port.postMessage(response);
   }, 200);

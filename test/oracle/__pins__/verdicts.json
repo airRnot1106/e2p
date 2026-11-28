@@ -1,0 +1,674 @@
+{
+  "canvas/extra-page": {
+    "links": "pass",
+    "pages": "fail",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "canvas/good": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "pass"
+  },
+  "canvas/offset": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "canvas/rasterized": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "fail",
+    "visual": "pass"
+  },
+  "canvas/shrink": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "fail",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "canvas/text-missing": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "fail",
+    "text": "fail",
+    "visual": "fail"
+  },
+  "dark/extra-page": {
+    "links": "pass",
+    "pages": "fail",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "dark/good": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "pass"
+  },
+  "dark/offset": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "dark/rasterized": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "fail",
+    "visual": "pass"
+  },
+  "dark/shrink": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "fail",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "dark/text-missing": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "fail",
+    "text": "fail",
+    "visual": "fail"
+  },
+  "fixed-header/extra-page": {
+    "links": "pass",
+    "pages": "fail",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "fixed-header/fixed-bleed": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "fixed-header/good": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "pass"
+  },
+  "fixed-header/offset": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "fixed-header/rasterized": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "fail",
+    "visual": "pass"
+  },
+  "fixed-header/shrink": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "fail",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "fixed-header/text-missing": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "fail",
+    "text": "fail",
+    "visual": "fail"
+  },
+  "fixed-sticky/extra-page": {
+    "links": "pass",
+    "pages": "fail",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "fixed-sticky/good": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "pass"
+  },
+  "fixed-sticky/offset": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "fail",
+    "visual": "fail"
+  },
+  "fixed-sticky/rasterized": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "fail",
+    "visual": "fail"
+  },
+  "fixed-sticky/shrink": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "fail",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "fixed-sticky/text-missing": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "fail",
+    "visual": "fail"
+  },
+  "float-right/extra-page": {
+    "links": "pass",
+    "pages": "fail",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "float-right/float-crop": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "fail",
+    "visual": "fail"
+  },
+  "float-right/good": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "pass"
+  },
+  "float-right/links-missing": {
+    "links": "fail",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "pass"
+  },
+  "float-right/offset": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "fail",
+    "visual": "fail"
+  },
+  "float-right/rasterized": {
+    "links": "fail",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "fail",
+    "visual": "fail"
+  },
+  "float-right/shrink": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "fail",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "float-right/text-missing": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "fail",
+    "text": "fail",
+    "visual": "fail"
+  },
+  "grid-flex/extra-page": {
+    "links": "pass",
+    "pages": "fail",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "grid-flex/good": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "pass"
+  },
+  "grid-flex/links-missing": {
+    "links": "fail",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "pass"
+  },
+  "grid-flex/offset": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "grid-flex/rasterized": {
+    "links": "fail",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "fail",
+    "visual": "pass"
+  },
+  "grid-flex/shrink": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "fail",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "grid-flex/text-missing": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "fail",
+    "visual": "pass"
+  },
+  "iframe-cross/extra-page": {
+    "links": "pass",
+    "pages": "fail",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "iframe-cross/good": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "pass"
+  },
+  "iframe-cross/offset": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "iframe-cross/rasterized": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "fail",
+    "visual": "pass"
+  },
+  "iframe-cross/shrink": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "fail",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "iframe-cross/text-missing": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "fail",
+    "text": "fail",
+    "visual": "fail"
+  },
+  "lazy-img/extra-page": {
+    "links": "pass",
+    "pages": "fail",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "lazy-img/good": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "pass"
+  },
+  "lazy-img/offset": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "fail",
+    "visual": "fail"
+  },
+  "lazy-img/rasterized": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "fail",
+    "visual": "pass"
+  },
+  "lazy-img/shrink": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "fail",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "lazy-img/text-missing": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "fail",
+    "text": "fail",
+    "visual": "pass"
+  },
+  "print-css/extra-page": {
+    "links": "pass",
+    "pages": "fail",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "print-css/good": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "pass"
+  },
+  "print-css/links-missing": {
+    "links": "fail",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "pass"
+  },
+  "print-css/offset": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "print-css/print-css": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "fail",
+    "text": "fail",
+    "visual": "fail"
+  },
+  "print-css/rasterized": {
+    "links": "fail",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "fail",
+    "visual": "pass"
+  },
+  "print-css/shrink": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "fail",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "print-css/text-missing": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "fail",
+    "text": "fail",
+    "visual": "fail"
+  },
+  "responsive/extra-page": {
+    "links": "pass",
+    "pages": "fail",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "responsive/good": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "pass"
+  },
+  "responsive/offset": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "responsive/rasterized": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "fail",
+    "visual": "fail"
+  },
+  "responsive/shrink": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "fail",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "responsive/text-missing": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "fail",
+    "visual": "fail"
+  },
+  "shadow/extra-page": {
+    "links": "pass",
+    "pages": "fail",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "shadow/good": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "pass"
+  },
+  "shadow/offset": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "shadow/rasterized": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "fail",
+    "visual": "pass"
+  },
+  "shadow/shrink": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "fail",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "shadow/text-missing": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "fail",
+    "text": "fail",
+    "visual": "fail"
+  },
+  "tall/extra-page": {
+    "links": "pass",
+    "pages": "fail",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "tall/good": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "pass"
+  },
+  "tall/offset": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "tall/rasterized": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "fail",
+    "visual": "pass"
+  },
+  "tall/shrink": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "fail",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "tall/text-missing": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "fail",
+    "text": "fail",
+    "visual": "fail"
+  },
+  "video/extra-page": {
+    "links": "pass",
+    "pages": "fail",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "pass"
+  },
+  "video/good": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "pass"
+  },
+  "video/offset": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "video/rasterized": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "pass",
+    "text": "fail",
+    "visual": "pass"
+  },
+  "video/shrink": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "fail",
+    "text": "pass",
+    "visual": "fail"
+  },
+  "video/text-missing": {
+    "links": "pass",
+    "pages": "pass",
+    "qpdf": "pass",
+    "size": "fail",
+    "text": "fail",
+    "visual": "fail"
+  }
+}

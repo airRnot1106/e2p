@@ -1,7 +1,14 @@
 import pixelmatch from "pixelmatch";
 import { PNG } from "pngjs";
 
-import type { TargetPixelRect } from "./golden.ts";
+import type { Box, CssRect } from "./evidence.ts";
+
+export interface DevicePixelRect {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
 
 export interface BandedOptions {
   readonly band: number;
@@ -31,7 +38,7 @@ const buildMask = (
   w: number,
   h: number,
   shift: number,
-  rects: readonly TargetPixelRect[]
+  rects: readonly DevicePixelRect[]
 ) => {
   const mask = new Uint8Array(w * h);
 
@@ -52,7 +59,7 @@ const buildMask = (
 export const compareBanded = (
   ref: PNG,
   got: PNG,
-  ignore: readonly TargetPixelRect[],
+  ignore: readonly DevicePixelRect[],
   opts: BandedOptions = BANDED_DEFAULTS
 ) => {
   const { band, shift, threshold } = opts;
@@ -113,3 +120,33 @@ export const compareBanded = (
     worstBand,
   } satisfies BandedResult;
 };
+
+export const TEXT_MASK_PAD_DEVICE_PX = 2;
+
+const boxToDeviceRect = (box: Box, scale: number, pad: number) => {
+  const x = Math.floor(box[0] * scale) - pad;
+  const y = Math.floor(box[1] * scale) - pad;
+
+  const rect: DevicePixelRect = {
+    x,
+    y,
+    width: Math.ceil(box[2] * scale) + pad - x,
+    height: Math.ceil(box[3] * scale) + pad - y,
+  };
+
+  return rect;
+};
+
+export const maskRects = (
+  textBoxes: readonly Box[],
+  ignoreRects: readonly CssRect[],
+  scale: number
+) => [
+  ...textBoxes.map((b) => boxToDeviceRect(b, scale, TEXT_MASK_PAD_DEVICE_PX)),
+  ...ignoreRects.map((r) =>
+    boxToDeviceRect([r.x, r.y, r.x + r.width, r.y + r.height], scale, 0)
+  ),
+];
+
+export const decodePng = (bytes: Uint8Array) =>
+  PNG.sync.read(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));

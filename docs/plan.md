@@ -140,23 +140,32 @@ Each PR is verified with three boxes: unit, live (driving the real extension), a
 ### PR1: oracle and fixtures
 
 - [x] Depends on: PR0
-- [x] Builds: port the spike's oracle (`prototype/oracle.mjs`, not committed) to `test/oracle/` as `judge(pdf, fixture, golden)`, which returns a verdict with one check per kind (text, visual, pages, links, size, qpdf). Fixes over the spike:
-  - Compare links as sets of external URLs
-  - Exclude regions marked `data-e2p-ignore-visual` (video) from the visual check
-  - Count repeated words in the text check, so losing one of several similar paragraphs fails
-  - Add a size check: the CropBox in CSS px must be within 2px of the target's size on screen
-- [x] Builds: 13 synthetic fixtures in `test/fixtures/`, each declaring its limits in its own `<head>` (`e2p-fuzzy`, `e2p-expect`). Ten are ported from the spike. Three reproduce what the spike found on real sites, so no site snapshots are committed. `print-css` has a print stylesheet that appends link URLs and hides an element. `float-right` has a floated infobox. `fixed-header` has a fixed header over a tall target
-- [x] Builds: golden files next to each fixture, `<name>.ref.png` and `<name>.expected.json`, plus `reference-env.json` recording the OS, Chromium, and Playwright they are valid for. They are taken from the unmodified page, never from the code that produces PDFs. `pnpm refs:update` regenerates them and prints a per-fixture change summary
-- [x] Builds: a reference capturer (the recommended method, in Playwright) and a mutation table that turns it into known-bad PDFs: extra-page, text-missing, offset, print-css, links-missing, rasterized, shrink, fixed-bleed, float-crop
-- [x] Visible result: `pnpm oracle <pdf> <fixture-name>` prints each check with its measured value and limit, and exits non-zero on failure
-- [x] unit: for every fixture, a fresh reference-capturer PDF passes against the committed golden files. For every applicable fixture and mutation, the verdict fails and the expected check is the one that fails. Each check also has direct tests on tiny inputs. No mutation is a known miss
-- [x] live: the fixture server serves two origins, the cross-origin iframe renders from the second one, and the iframe fixture's PDF contains `IFRAME CONTENT`. This runs in `pnpm test`, because no extension code is involved yet
-- [x] Manual: `pnpm smoke:real` captures a Wikipedia infobox, an MDN article body, and a GitHub README live, and judges each against a live reference taken the same independent way. Output goes to `test-results/smoke/` only
+- [x] Builds: an oracle in `test/oracle/` that separates policy from details.
+  - Policy (`policy.ts`) is a table of clauses, each an id and a statement with no numbers. `judgePolicy(evidence, calibration)` is a pure function that returns one verdict per clause.
+    - `well-formed`: qpdf's structural check passes without warnings.
+    - `text-selectable`: every character visible on screen inside the target can be extracted from the PDF, and so can every token the fixture marks with `data-e2p-must`.
+    - `links-preserved`: the PDF links to exactly the external URLs of the links visible in the target on screen.
+    - `single-page-fit`: the PDF has exactly one page, and the page is the size of the target on screen.
+    - `words-in-place`: each word in the PDF sits where the same characters sit on screen.
+    - `graphics-match`: with all text masked, the PDF looks like the screen. Backgrounds, images, and canvas are there, and nothing from outside the target is.
+  - Evidence is what the measurement layer collects. On the screen side, `screen-evidence.ts` collects one box per visible code point (NFKC, clipped to the target and its overflow ancestors, including open and closed shadow roots and cross-origin iframes), the visible external links, the target's size, and a screenshot of the target. On the PDF side, `pdf-evidence.ts` reads words with boxes from `pdftotext -bbox -raw -cropbox`, link URIs, the page count and size, a raster at the device scale, and the qpdf status. The PDF decides how characters group into words, and each word claims the matching run in the screen's character stream.
+  - Calibration (`calibration.ts`) holds the numbers, chosen by OS family (darwin, linux). A fixture can override a limit in its `e2p-fuzzy` meta. Each limit records its measured basis as data: the largest value good PDFs reached, the noise floor, and the nearest mutant it exists to catch.
+- [x] Builds: 13 synthetic fixtures in `test/fixtures/`. Ten are ported from the spike. Three reproduce what the spike found on real sites, so no site snapshots are committed. `print-css` has a print stylesheet that appends link URLs and hides an element. `float-right` has a floated infobox. `fixed-header` has a fixed header over a tall target. Only `canvas` overrides a limit, because text drawn into the canvas is pixels that the text mask does not cover.
+- [x] Builds: no committed reference images. The screen evidence is taken live, in the same run and on the same machine as the PDFs, from the unmodified page with only fixed and sticky elements outside the target hidden. It is never taken from the code that produces PDFs.
+- [x] Builds: a reference capturer (the recommended method, in Playwright) and a mutation table that turns it into known-bad PDFs.
+  - Nine realistic mutations: extra-page, text-missing, offset, print-css, links-missing, rasterized, shrink, fixed-bleed, float-crop. Each fails the clause that took over the check that caught it before.
+  - Seven clause-isolating mutations: broken-xref (well-formed), raster-only (text-selectable), blank-page and white-margin (single-page-fit), narrow-letters (words-in-place), no-backgrounds and blank-canvas (graphics-match). Each fails only its clause on every fixture it applies to. links-missing and fixed-bleed also fail only one clause, links-preserved and graphics-match.
+- [x] Visible result: `pnpm oracle <pdf> <fixture-name>` takes the screen evidence of the fixture live, prints each clause with its measured value and limit, and exits non-zero on failure.
+- [x] unit: for every fixture, a fresh reference-capturer PDF meets every clause. For every applicable fixture and mutation, the test asserts the exact set of failing clauses. For every clause, some mutant fails only that clause. The verdicts the replaced oracle gave are pinned in `test/oracle/__pins__/verdicts.json`, and a test checks through a mapping table that every good PDF still passes and every old mutant still fails a clause that took over one of its failing checks. Each clause, the word matching, the PDF transforms, and the calibration rule also have direct tests on small inputs.
+- [x] Metamorphic: capturing the same target twice, after scrolling the page elsewhere, and after moving the target within the page gives equivalent evidence (the same words and boxes, page count, size, links, and masked raster) and meets every clause.
+- [x] live: the fixture server serves two origins, the cross-origin iframe renders from the second one, and its text reaches the screen evidence and the PDF. This runs in `pnpm test`, because no extension code is involved yet.
+- [x] CI runs `pnpm test` on ubuntu-latest and macos-latest.
+- [x] Manual: `pnpm smoke:real` captures a Wikipedia infobox, an MDN article body, and a GitHub README live, and judges each against screen evidence taken the same independent way. Output goes to `test-results/smoke/` only
 - [x] perf: not applicable
 
-Each fixture's visual limit is twice its measured value with a floor of 0.005. Its band limit is twice the measured value with a floor of 0.015, and its text limit is the measured value rounded down to two decimals. Good PDFs measured the same to four decimals over six runs.
+Each limit is four times the largest value good PDFs reached, after raising that value to a noise floor of a quarter CSS pixel for geometry and 0.001 for masked pixel shares. The mutant a limit exists to catch must reach at least four times the limit, and a unit test enforces both. The vertical position of a word is compared against the band of offsets, as a share of the character height, that good PDFs show on that OS, because the font bounding boxes pdftotext reports differ between macOS and Linux.
 
-`fixed-sticky` expects the scroll container as seen on screen: only the rows visible at `scrollTop` 0 reach the PDF, so its text limit is 0.32 and its `mustContain` tokens are visible ones.
+Scroll containers are captured as seen on screen. In `fixed-sticky`, only the rows visible at `scrollTop` 0 count as visible characters.
 
 ### PR2: isolation and measurement (content script)
 
@@ -179,7 +188,7 @@ Each fixture's visual limit is twice its measured value with a floor of 0.005. I
 - [ ] Visible result: given one selector, returns a PDF of just that element
 - [ ] unit: check that `crop.ts` sets MediaBox and CropBox and that the result passes qpdf
 - [ ] live: call `capture` from the service worker and meet the oracle criteria on every fixture
-  - Synthetic fixtures: every check passes under the limits each fixture declares in its `e2p-fuzzy` and `e2p-expect` tags
+  - Synthetic fixtures: every policy clause holds under the calibration for the OS family and the fixture's override
   - Real sites (`pnpm smoke:real`, manual): text 0.95 or more, and MDN's visual difference does not exceed its current value (0.05)
   - `shadow` fits on one page
   - Text is extractable from Wikipedia's infobox (`float: right`)
@@ -219,14 +228,17 @@ Each fixture's visual limit is twice its measured value with a floor of 0.005. I
 ## Open issues
 
 - **Residual difference on MDN**
-  - A visual difference remains, and its cause is unknown. The spike measured about 0.05 on one article. On 2026-11-28, `pnpm smoke:real` measured 0.0432 overall and 0.618 in the worst band on the `aspect-ratio` article.
-  - MDN also generates playground and issue-report URLs per page load, so the links check differs between any two loads of the same article.
-  - PR3 checks only that the visual difference does not exceed the current value.
-- **Environment variation**
-  - The golden files are valid only for the environment in `test/fixtures/reference-env.json`. Another OS, Chromium, or font set needs `pnpm refs:update` and a review of its summary.
-  - Per-fixture limits are twice the measured value with a floor, so they leave little room for font or anti-aliasing drift. Variation across machines and CI was not measured.
-- **Scroll containers**
-  - `fixed-sticky` assumes a scroll container is captured as seen on screen. Capturing its full scroll height instead would change that fixture's expectation.
+  - A visual difference remains, and its cause is unknown. The spike measured about 0.05 on one article. On 2026-11-28, `pnpm smoke:real` measured 0.0432 overall and 0.618 in the worst band on the `aspect-ratio` article, before text was masked.
+  - MDN also generates playground and issue-report URLs per page load, so `links-preserved` differs between any two loads of the same article and is informational on real sites.
+  - PR3 checks only that the masked graphics difference does not exceed the current value.
+- **Linux calibration is not confirmed**
+  - The Linux limits come from the phase-1 ubuntu-latest run, whose PDFs were judged by this oracle on macOS with poppler 26.11. Ubuntu ships poppler 26.01. The next CI run on ubuntu-latest has to confirm them.
+  - The `shrink` mutant zooms the target to 0.97, and the clauses it fails besides `single-page-fit` depend on font rendering. Its outcome on `text-selectable`, `words-in-place`, and `graphics-match` is left unsettled on Linux until a Linux run measures it.
+- **What the measurement cannot see**
+  - Words are compared by their edges, so a glyph misplaced inside a word goes unnoticed.
+  - The pixel comparison does not count a change between very light colors and white, such as losing a `#def` background. `no-backgrounds` therefore applies only to fixtures with darker backgrounds.
+  - Text inside an SVG image is drawn as PDF text but is not on-screen text, so the text mask does not cover it. `narrow-letters` therefore skips `lazy-img`.
+  - Links inside shadow roots and iframes are not collected on the screen side.
 - **Real sites are covered only manually**
   - No real-site snapshots are committed, so `pnpm test` cannot catch a regression that only real sites trigger. `pnpm smoke:real` has to be run by hand.
 - **The production `activeTab` path**
