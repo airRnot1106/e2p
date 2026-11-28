@@ -36,7 +36,7 @@ PR0 scaffold
 | PR | Depends on | Files touched | Changes interaction (review required) |
 |---|---|---|---|
 | PR0 | none | `package.json`, `pnpm-workspace.yaml`, `tsconfig.json`, `wxt.config.ts`, `manifest.ts`, `entrypoints/background.ts`, `vitest.config.ts`, `playwright.config.ts`, `test/*` | No |
-| PR1 | PR0 | `test/oracle/*`, `test/fixtures/*`, `test/fixture-server.ts`, `scripts/snapshot-real-sites.ts` | No |
+| PR1 | PR0 | `test/oracle/*`, `test/fixtures/*`, `test/fixture-server.ts`, `scripts/*` | No |
 | PR2 | PR1 | `lib/types.ts`, `lib/content/isolate.ts`, `test/e2e/isolate.spec.ts` | No |
 | PR3 | PR2 | `lib/background/printer.ts`, `lib/background/crop.ts`, `test/e2e/capture.spec.ts` | No |
 | PR4 | PR1 | `lib/content/picker.ts`, `lib/content/selector.ts`, `test/e2e/picker.spec.ts` | Yes |
@@ -125,18 +125,24 @@ Each PR is verified with three boxes: unit, live (driving the real extension), a
 
 ### PR1: oracle and fixtures
 
-- [ ] Depends on: PR0
-- [ ] Builds: port the spike's oracle (`prototype/oracle.mjs`, not committed) to `test/oracle/`, with two fixes:
+- [x] Depends on: PR0
+- [x] Builds: port the spike's oracle (`prototype/oracle.mjs`, not committed) to `test/oracle/` as `judge(pdf, fixture, golden)`, which returns a verdict with one check per kind (text, visual, pages, links, size, qpdf). Fixes over the spike:
   - Compare links as sets of external URLs
-  - Exclude video regions from the visual check
-- [ ] Builds: 11 synthetic fixtures and 3 real-site MHTML fixtures, plus a script that regenerates the MHTML
-- [ ] Visible result: `pnpm oracle <pdf> <ref.png> <expected.json>` prints pass/fail and the number for each angle
-- [ ] Builds: commit the five spike PDFs listed below, with their reference screenshots, to `test/oracle/cases/`, so the unit tests do not depend on the uncommitted prototype
-- [ ] unit: judge the PDFs in `test/oracle/cases/` as fixed inputs
-  - Must pass: `grid-flex__hide-fixw`, `tall__hide-fixw`
-  - Must fail: `responsive__hide-fixw` (visual), `fixed-sticky__hide-fixw` (text 0.235), `shadow__hide-fixw` (2 pages)
-- [ ] live: serve fixtures from two origins and check that the cross-origin iframe renders
-- [ ] perf: not applicable
+  - Exclude regions marked `data-e2p-ignore-visual` (video) from the visual check
+  - Count repeated words in the text check, so losing one of several similar paragraphs fails
+  - Add a size check: the CropBox in CSS px must be within 2px of the target's size on screen
+- [x] Builds: 13 synthetic fixtures in `test/fixtures/`, each declaring its limits in its own `<head>` (`e2p-fuzzy`, `e2p-expect`). Ten are ported from the spike. Three reproduce what the spike found on real sites, so no site snapshots are committed. `print-css` has a print stylesheet that appends link URLs and hides an element. `float-right` has a floated infobox. `fixed-header` has a fixed header over a tall target
+- [x] Builds: golden files next to each fixture, `<name>.ref.png` and `<name>.expected.json`, plus `reference-env.json` recording the OS, Chromium, and Playwright they are valid for. They are taken from the unmodified page, never from the code that produces PDFs. `pnpm refs:update` regenerates them and prints a per-fixture change summary
+- [x] Builds: a reference capturer (the recommended method, in Playwright) and a mutation table that turns it into known-bad PDFs: extra-page, text-missing, offset, print-css, links-missing, rasterized, shrink, fixed-bleed, float-crop
+- [x] Visible result: `pnpm oracle <pdf> <fixture-name>` prints each check with its measured value and limit, and exits non-zero on failure
+- [x] unit: for every fixture, a fresh reference-capturer PDF passes against the committed golden files. For every applicable fixture and mutation, the verdict fails and the expected check is the one that fails. Each check also has direct tests on tiny inputs. No mutation is a known miss
+- [x] live: the fixture server serves two origins, the cross-origin iframe renders from the second one, and the iframe fixture's PDF contains `IFRAME CONTENT`. This runs in `pnpm test`, because no extension code is involved yet
+- [x] Manual: `pnpm smoke:real` captures a Wikipedia infobox, an MDN article body, and a GitHub README live, and judges each against a live reference taken the same independent way. Output goes to `test-results/smoke/` only
+- [x] perf: not applicable
+
+Each fixture's visual limit is twice its measured value with a floor of 0.005. Its band limit is twice the measured value with a floor of 0.015, and its text limit is the measured value rounded down to two decimals. Good PDFs measured the same to four decimals over six runs.
+
+`fixed-sticky` expects the scroll container as seen on screen: only the rows visible at `scrollTop` 0 reach the PDF, so its text limit is 0.32 and its `mustContain` tokens are visible ones.
 
 ### PR2: isolation and measurement (content script)
 
@@ -159,8 +165,8 @@ Each PR is verified with three boxes: unit, live (driving the real extension), a
 - [ ] Visible result: given one selector, returns a PDF of just that element
 - [ ] unit: check that `crop.ts` sets MediaBox and CropBox and that the result passes qpdf
 - [ ] live: call `capture` from the service worker and meet the oracle criteria on every fixture
-  - Synthetic fixtures: text 1.0, visual 0.02 or less overall and 0.06 or less for the worst band, one page, qpdf OK
-  - Real sites: text 0.95 or more, and MDN's visual difference does not exceed its current value (0.05)
+  - Synthetic fixtures: every check passes under the limits each fixture declares in its `e2p-fuzzy` and `e2p-expect` tags
+  - Real sites (`pnpm smoke:real`, manual): text 0.95 or more, and MDN's visual difference does not exceed its current value (0.05)
   - `shadow` fits on one page
   - Text is extractable from Wikipedia's infobox (`float: right`)
 - [ ] perf: median time from calling `capture` to receiving the PDF on `tall` and the GitHub README (5 runs each). This PR sets the baseline, and later PRs fail at more than 1.5 times it
@@ -173,7 +179,7 @@ Each PR is verified with three boxes: unit, live (driving the real extension), a
 - [ ] Visible result: on `grid-flex`, hovering a card's heading, pressing the up arrow key once, and clicking selects the whole card
 - [ ] unit: for every fixture, `querySelectorAll` with a selector from `selector.ts` returns exactly one element
 - [ ] live: perform the steps above with Playwright. The selector in `picked` points to the whole card, and no overlay remains on the page after Esc. Attach screenshots of the interaction to the PR
-- [ ] perf: move the mouse 100 times on `real-github-readme` and record the p95 time per highlight update. Fail above 16ms
+- [ ] perf: move the mouse 100 times on the live GitHub README from `pnpm smoke:real` and record the p95 time per highlight update. Fail above 16ms
 
 ### PR5: start and save (review required)
 
@@ -199,10 +205,15 @@ Each PR is verified with three boxes: unit, live (driving the real extension), a
 ## Open issues
 
 - **Residual difference on MDN**
-  - A visual difference of about 0.05 remains, cause unknown.
-  - PR3 checks only that it does not exceed the current value.
+  - A visual difference remains, and its cause is unknown. The spike measured about 0.05 on one article. On 2026-11-28, `pnpm smoke:real` measured 0.0432 overall and 0.618 in the worst band on the `aspect-ratio` article.
+  - MDN also generates playground and issue-report URLs per page load, so the links check differs between any two loads of the same article.
+  - PR3 checks only that the visual difference does not exceed the current value.
 - **Environment variation**
-  - The margin between the 0.02 threshold and the largest correct value (0.0168) is only 1.2×.
-  - Measure variation in other environments such as CI before relying on the threshold there.
+  - The golden files are valid only for the environment in `test/fixtures/reference-env.json`. Another OS, Chromium, or font set needs `pnpm refs:update` and a review of its summary.
+  - Per-fixture limits are twice the measured value with a floor, so they leave little room for font or anti-aliasing drift. Variation across machines and CI was not measured.
+- **Scroll containers**
+  - `fixed-sticky` assumes a scroll container is captured as seen on screen. Capturing its full scroll height instead would change that fixture's expectation.
+- **Real sites are covered only manually**
+  - No real-site snapshots are committed, so `pnpm test` cannot catch a regression that only real sites trigger. `pnpm smoke:real` has to be run by hand.
 - **The production `activeTab` path**
   - E2E does not exercise it. Only PR5's manual check covers it.
