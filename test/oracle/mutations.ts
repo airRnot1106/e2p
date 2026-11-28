@@ -1,5 +1,6 @@
 import type { CaptureOptions, DomChange } from "./capture.ts";
-import type { FixtureName } from "./fixture.ts";
+import { fixtureName } from "./fixture-catalog.ts";
+import type { FixtureName } from "./fixture-catalog.ts";
 import type { CheckKind } from "./judge.ts";
 
 export type MutationId =
@@ -13,15 +14,15 @@ export type MutationId =
   | "fixed-bleed"
   | "float-crop";
 
-export type Mutation = {
+export interface Mutation {
   readonly id: MutationId;
   readonly appliesTo: "all" | readonly FixtureName[];
   readonly caughtBy: CheckKind;
   readonly options?: Partial<CaptureOptions>;
   readonly change?: DomChange;
-};
+}
 
-const only = (...names: string[]) => names as FixtureName[];
+const only = (...names: string[]) => names.map((name) => fixtureName(name));
 
 export const MUTATIONS: readonly Mutation[] = [
   {
@@ -36,23 +37,43 @@ export const MUTATIONS: readonly Mutation[] = [
     caughtBy: "text",
     change: (t) => {
       const walker = document.createTreeWalker(t, NodeFilter.SHOW_ELEMENT);
-      for (let el = walker.nextNode() as Element | null; el; el = walker.nextNode() as Element | null) {
-        if ([...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim())) {
-          el.remove();
+
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (
+          node instanceof Element &&
+          [...node.childNodes].some(
+            (n) =>
+              n.nodeType === Node.TEXT_NODE &&
+              (n.textContent ?? "").trim() !== ""
+          )
+        ) {
+          node.remove();
+
           return;
         }
       }
+
       throw new Error("no text-bearing element in the target");
     },
   },
-  { id: "offset", appliesTo: "all", caughtBy: "visual", options: { contentShiftPx: { x: 16, y: 16 } } },
-  { id: "print-css", appliesTo: only("print-css"), caughtBy: "text", options: { media: "print" } },
+  {
+    id: "offset",
+    appliesTo: "all",
+    caughtBy: "visual",
+    options: { contentShiftPx: { x: 16, y: 16 } },
+  },
+  {
+    id: "print-css",
+    appliesTo: only("print-css"),
+    caughtBy: "text",
+    options: { media: "print" },
+  },
   {
     id: "links-missing",
     appliesTo: only("grid-flex", "print-css", "float-right"),
     caughtBy: "links",
     change: (t) => {
-      for (const a of [...t.querySelectorAll<HTMLAnchorElement>("a[href]")]) {
+      for (const a of t.querySelectorAll<HTMLAnchorElement>("a[href]")) {
         const cs = getComputedStyle(a);
         const span = document.createElement("span");
         span.className = a.className;
@@ -64,7 +85,12 @@ export const MUTATIONS: readonly Mutation[] = [
       }
     },
   },
-  { id: "rasterized", appliesTo: "all", caughtBy: "text", options: { output: "raster" } },
+  {
+    id: "rasterized",
+    appliesTo: "all",
+    caughtBy: "text",
+    options: { output: "raster" },
+  },
   {
     id: "shrink",
     appliesTo: "all",
@@ -73,14 +99,26 @@ export const MUTATIONS: readonly Mutation[] = [
       t.style.zoom = "0.97";
     },
   },
-  { id: "fixed-bleed", appliesTo: only("fixed-header"), caughtBy: "visual", options: { hideFixed: false } },
-  { id: "float-crop", appliesTo: only("float-right"), caughtBy: "text", options: { cropX: "origin" } },
+  {
+    id: "fixed-bleed",
+    appliesTo: only("fixed-header"),
+    caughtBy: "visual",
+    options: { hideFixed: false },
+  },
+  {
+    id: "float-crop",
+    appliesTo: only("float-right"),
+    caughtBy: "text",
+    options: { cropX: "origin" },
+  },
 ];
 
 export type MutationKey = `${FixtureName}/${MutationId}`;
 
-export const KNOWN_MISSES: ReadonlyMap<MutationKey, string> = new Map<MutationKey, string>([]);
+export const KNOWN_MISSES: ReadonlyMap<MutationKey, string> = new Map<
+  MutationKey,
+  string
+>();
 
-export function mutationsFor(name: FixtureName): Mutation[] {
-  return MUTATIONS.filter((m) => m.appliesTo === "all" || m.appliesTo.includes(name));
-}
+export const mutationsFor = (name: FixtureName) =>
+  MUTATIONS.filter((m) => m.appliesTo === "all" || m.appliesTo.includes(name));

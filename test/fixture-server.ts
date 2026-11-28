@@ -1,49 +1,91 @@
+import { once } from "node:events";
 import { createReadStream, existsSync, statSync } from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { FIXTURES_DIR, PRIMARY_ORIGIN, SECONDARY_ORIGIN } from "./oracle/fixture.ts";
 
-export const FIXTURE_PORTS = [PRIMARY_ORIGIN, SECONDARY_ORIGIN].map((origin) => Number(new URL(origin).port));
+import {
+  FIXTURES_DIR,
+  PRIMARY_ORIGIN,
+  SECONDARY_ORIGIN,
+} from "./oracle/fixture-catalog.ts";
 
-const MIME: Record<string, string> = {
-  ".html": "text/html; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".webm": "video/webm",
-  ".png": "image/png",
-  ".json": "application/json",
-};
+export const FIXTURE_PORTS = [PRIMARY_ORIGIN, SECONDARY_ORIGIN].map((origin) =>
+  Number(new URL(origin).port)
+);
 
-export type FixtureServer = { readonly close: () => Promise<void> };
+const MIME = new Map([
+  [".html", "text/html; charset=utf-8"],
+  [".svg", "image/svg+xml"],
+  [".webm", "video/webm"],
+  [".png", "image/png"],
+  [".json", "application/json"],
+]);
 
-function listen(port: number): Promise<http.Server> {
+export interface FixtureServer {
+  readonly close: () => Promise<void>;
+}
+
+const isAddressInUse = (error: Error) =>
+  "code" in error && error.code === "EADDRINUSE";
+
+const listen = async (port: number) => {
   const server = http.createServer((req, res) => {
-    const pathname = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname);
+    const pathname = decodeURIComponent(
+      new URL(req.url ?? "/", "http://x").pathname
+    );
+
     const file = path.join(FIXTURES_DIR, path.normalize(pathname));
-    if (!file.startsWith(FIXTURES_DIR + path.sep) || !existsSync(file) || statSync(file).isDirectory()) {
+
+    if (
+      !file.startsWith(FIXTURES_DIR + path.sep) ||
+      !existsSync(file) ||
+      statSync(file).isDirectory()
+    ) {
       res.writeHead(404).end();
+
       return;
     }
-    res.writeHead(200, { "content-type": MIME[path.extname(file)] ?? "application/octet-stream" });
+
+    res.writeHead(200, {
+      "content-type":
+        MIME.get(path.extname(file)) ?? "application/octet-stream",
+    });
     createReadStream(file).pipe(res);
   });
-  return new Promise((resolve, reject) => {
-    server.once("error", (e: NodeJS.ErrnoException) =>
-      reject(e.code === "EADDRINUSE" ? new Error(`fixture server: port ${port} is already in use`) : e),
-    );
-    server.listen(port, () => resolve(server));
-  });
-}
 
-export async function startFixtureServer(): Promise<FixtureServer> {
+  server.listen(port);
+
+  try {
+    await once(server, "listening");
+  } catch (error) {
+    if (error instanceof Error && isAddressInUse(error)) {
+      throw new Error(`fixture server: port ${port} is already in use`, {
+        cause: error,
+      });
+    }
+
+    throw error;
+  }
+
+  return server;
+};
+
+const closeServer = async (server: http.Server) => {
+  const closed = once(server, "close");
+
+  server.close();
+  server.closeAllConnections();
+  await closed;
+};
+
+export const startFixtureServer = async () => {
   const servers = await Promise.all(FIXTURE_PORTS.map(listen));
-  return {
-    close: () =>
-      Promise.all(
-        servers.map((s) => {
-          const closed = new Promise<void>((r) => s.close(() => r()));
-          s.closeAllConnections();
-          return closed;
-        }),
-      ).then(() => undefined),
+
+  const fixtureServer: FixtureServer = {
+    close: async () => {
+      await Promise.all(servers.map(closeServer));
+    },
   };
-}
+
+  return fixtureServer;
+};
