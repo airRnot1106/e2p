@@ -1,0 +1,18 @@
+{
+  "extends": "./.wxt/tsconfig.json",
+  "include": [
+    ".wxt/wxt.d.ts",
+    "entrypoints",
+    "manifest.ts",
+    "wxt.config.ts",
+    "vitest.config.ts",
+    "playwright.config.ts",
+    "test"
+  ],
+  "compilerOptions": {
+    "types": [
+      "node",
+      "chrome"
+    ]
+  }
+}
