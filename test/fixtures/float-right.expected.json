@@ -1,0 +1,18 @@
+{
+  "text": "情報ボックス INFOBOX\n種類\t右に浮かせた表\n設立\t2026 年\n所在地\t東京都\n公式サイト\texample.com\n関連項目\t関連ページ",
+  "mustContain": [
+    "INFOBOX"
+  ],
+  "links": [
+    "https://example.com/official",
+    "https://example.com/related"
+  ],
+  "ignoreRects": [],
+  "size": {
+    "width": 320,
+    "height": 202
+  },
+  "fonts": [
+    "Hiragino Sans"
+  ]
+}

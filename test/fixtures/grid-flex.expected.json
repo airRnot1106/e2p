@@ -1,0 +1,20 @@
+{
+  "text": "カード 1\nflex 子要素\nリンク 1\nカード 2\nflex 子要素\nリンク 2\nカード 3\nflex 子要素\nリンク 3\nカード 4\nflex 子要素\nリンク 4\nカード 5\nflex 子要素\nリンク 5\nカード 6\nflex 子要素\nリンク 6",
+  "mustContain": [],
+  "links": [
+    "https://example.com/card/1",
+    "https://example.com/card/2",
+    "https://example.com/card/3",
+    "https://example.com/card/4",
+    "https://example.com/card/5",
+    "https://example.com/card/6"
+  ],
+  "ignoreRects": [],
+  "size": {
+    "width": 900,
+    "height": 300
+  },
+  "fonts": [
+    "Hiragino Sans"
+  ]
+}

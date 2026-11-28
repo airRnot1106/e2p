@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="e2p-fuzzy" content="visual=0.005;band=0.015;text=1">
+<meta name="e2p-expect" content="pages=1">
+<title>lazy-img</title>
+<style>body{font-family:-apple-system,"Hiragino Sans",sans-serif;margin:0;padding:24px;background:#fff;color:#222}.chrome{background:#eee;padding:12px;margin-bottom:16px}</style>
+<div style="height:2500px" class="chrome">スクロールしないと見えない領域（対象外）</div>
+<figure data-e2p-target style="width:600px">
+<img loading="lazy" src="img.svg" width="600" height="300" alt="native lazy">
+<img data-src="img.svg" class="js-lazy" width="600" height="300" alt="js lazy">
+<figcaption>遅延読み込み画像（native と IntersectionObserver）</figcaption></figure>
+<script>new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.src=e.target.dataset.src}})).observe(document.querySelector('.js-lazy'))</script>

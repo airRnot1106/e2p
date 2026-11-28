@@ -1,0 +1,15 @@
+{
+  "text": "cross-origin iframe を含む要素",
+  "mustContain": [
+    "IFRAME CONTENT"
+  ],
+  "links": [],
+  "ignoreRects": [],
+  "size": {
+    "width": 520,
+    "height": 198
+  },
+  "fonts": [
+    "Hiragino Sans"
+  ]
+}

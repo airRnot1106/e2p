@@ -1,0 +1,20 @@
+{
+  "text": "動画の要素",
+  "mustContain": [],
+  "links": [],
+  "ignoreRects": [
+    {
+      "x": 0,
+      "y": 80,
+      "width": 640,
+      "height": 360
+    }
+  ],
+  "size": {
+    "width": 340,
+    "height": 226
+  },
+  "fonts": [
+    "Hiragino Sans"
+  ]
+}

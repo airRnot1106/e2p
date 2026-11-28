@@ -7,12 +7,14 @@
     "wxt.config.ts",
     "vitest.config.ts",
     "playwright.config.ts",
-    "test"
+    "test",
+    "scripts"
   ],
   "compilerOptions": {
     "types": [
       "node",
       "chrome"
-    ]
+    ],
+    "erasableSyntaxOnly": true
   }
 }
