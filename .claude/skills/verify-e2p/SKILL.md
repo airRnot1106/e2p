@@ -55,7 +55,7 @@ Steps, in order:
 2. Records the DOM (`documentElement.outerHTML`), the window scroll, the scroll of every scrolled element, and the download count, then takes `before.png`.
 3. Starts a session by calling `globalThis.e2pStartSession(tabId)` in the service worker, which is the same function the toolbar button calls, and waits for the `e2p-picker` overlay element.
 4. Moves the mouse onto `--hover <selector>` (at `--position x,y` inside it when given), presses ArrowUp `--up` times and ArrowDown `--down` times, and takes `picking.png` with the highlight showing.
-5. `save` clicks the same point. `cancel` presses Escape.
+5. `save` clicks the same point. `cancel` presses Escape. `toolbar-cancel` calls `e2pStartSession(tabId)` a second time, as a second press of the toolbar button does.
 6. Waits for the session result, records the DOM and scroll again, takes `after.png`, and for `save` waits until `chrome.downloads` reports the file complete and copies it to `element.pdf`.
 7. With `--target <css>` naming the element the journey should have saved, judges `element.pdf` against the policy (see Evidence). `--no-padding` judges as if the page had no padding, which must fail on the extension's PDFs.
 
@@ -82,7 +82,7 @@ Each drive writes one directory, `test-results/verify-e2p/evidence/<UTC timestam
 | `verdict.txt`, `verdict.json` | one `PASS` or `FAIL` line per policy clause with its measured value and limit, and the padding the judge expected |
 | `report.json` | the journey, viewport, session result, scroll positions, download record, and every check |
 
-The drive prints one line per check and exits 0 only when all pass. The checks are `dom-restored`, `scroll-restored`, `overlay-removed`, then `saved`, `pdf-downloaded`, and `policy` for `save`, or `cancelled` and `no-download` for `cancel`.
+The drive prints one line per check and exits 0 only when all pass. The checks are `dom-restored`, `scroll-restored`, `hint-shown`, `overlay-removed`, then `saved`, `pdf-downloaded`, `hint-absent`, and `policy` for `save`, `cancelled` and `no-download` for `cancel` and `toolbar-cancel`, plus `toggle-cancelled` for `toolbar-cancel`.
 
 The policy is `test/oracle/policy.ts`, the same module the unit tests cover. Its clauses are `well-formed` (qpdf), `text-selectable`, `links-preserved`, `single-page-fit`, `words-in-place`, and `graphics-match`. The screen side is taken live from the unmodified fixture in a separate tab, never from the extension's code. The judge expects the D5 padding: 16 px at the top, 8 px at the bottom, and 8 px on the left and right while the 1280 px viewport has room, shrinking to 0 for a target as wide as the viewport.
 
@@ -109,7 +109,7 @@ All helpers are executable TypeScript that Node 24 runs directly. They import th
 | --- | --- |
 | `$V/launch.ts [--headed] [--skip-build]` | build, start the fixture server and Chromium, write `instance.json` |
 | `$V/doctor.ts` | read-only health check of the running instance and the PDF tools |
-| `$V/drive.ts save\|cancel --fixture <file> --hover <selector> [--up n] [--down n] [--scroll-to <selector>] [--position x,y] [--target <css>] [--no-padding]` | run one journey and write its evidence |
+| `$V/drive.ts save\|cancel\|toolbar-cancel --fixture <file> --hover <selector> [--up n] [--down n] [--scroll-to <selector>] [--position x,y] [--target <css>] [--no-padding]` | run one journey and write its evidence |
 | `$V/judge.ts --pdf <file> --fixture <file> --target <css> [--viewport-width px] [--no-padding]` | judge an existing PDF, writing the verdict next to it |
 | `$V/cleanup.ts` | stop what launch started and keep the evidence |
 | `$V/serve.ts` | the fixture server that launch starts in the background; not run by hand |

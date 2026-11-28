@@ -1,6 +1,11 @@
+import { HINT_MARGIN_PX, PICKER_HINT, hintCorner } from "./hint";
+
 const OVERLAY_CSS = `
 :host { all: initial; position: fixed; inset: 0; pointer-events: none; z-index: 2147483647 }
 .box { position: fixed; box-sizing: border-box; border: 2px solid #1a73e8; background: rgb(26 115 232 / 0.15); pointer-events: none; display: none }
+.hint { position: fixed; box-sizing: border-box; max-width: calc(100vw - ${HINT_MARGIN_PX * 2}px); padding: 6px 12px; font: 12px/1.4 system-ui, sans-serif; color: #fff; background: rgb(32 33 36 / 0.88); border-radius: 999px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.3); pointer-events: none; user-select: none }
+.hint[data-corner="bottom-right"] { right: ${HINT_MARGIN_PX}px; bottom: ${HINT_MARGIN_PX}px }
+.hint[data-corner="top-left"] { left: ${HINT_MARGIN_PX}px; top: ${HINT_MARGIN_PX}px }
 .label { position: fixed; padding: 2px 6px; font: 12px/1.4 system-ui, sans-serif; color: #fff; background: #1a73e8; border-radius: 3px; pointer-events: none; display: none; white-space: nowrap }
 `;
 
@@ -60,21 +65,46 @@ const createOverlay = () => {
   const style = document.createElement("style");
   const box = document.createElement("div");
   const label = document.createElement("div");
+  const hint = document.createElement("div");
+  let pointer: { x: number; y: number } | undefined;
+  let highlight: DOMRect | undefined;
   style.textContent = OVERLAY_CSS;
   box.className = "box";
   label.className = "label";
-  shadow.append(style, box, label);
+  hint.className = "hint";
+  hint.textContent = PICKER_HINT;
+  hint.dataset.corner = "bottom-right";
+  shadow.append(style, box, label, hint);
   document.documentElement.append(host);
 
+  const placeHint = () => {
+    const { width, height } = hint.getBoundingClientRect();
+
+    hint.dataset.corner = hintCorner({
+      pointer,
+      highlight,
+      viewport: { width: innerWidth, height: innerHeight },
+      hint: { width, height },
+    });
+  };
+
+  const track = (x: number, y: number) => {
+    pointer = { x, y };
+    placeHint();
+  };
+
   const show = (element: Element | undefined) => {
-    if (!element) {
+    highlight = element?.getBoundingClientRect();
+    placeHint();
+
+    if (!element || !highlight) {
       box.style.display = "none";
       label.style.display = "none";
 
       return;
     }
 
-    const rect = element.getBoundingClientRect();
+    const rect = highlight;
 
     Object.assign(box.style, {
       display: "block",
@@ -93,7 +123,7 @@ const createOverlay = () => {
     });
   };
 
-  return { host, show };
+  return { host, show, track };
 };
 
 export const pick = async () => {
@@ -116,6 +146,7 @@ export const pick = async () => {
 
   const onMove = (event: MouseEvent) => {
     const { target } = event;
+    overlay.track(event.clientX, event.clientY);
 
     if (
       !(target instanceof Element) ||
@@ -218,4 +249,8 @@ export const pick = async () => {
   };
 
   return await promise;
+};
+
+export const cancelPick = () => {
+  cancelActive?.();
 };

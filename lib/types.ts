@@ -33,6 +33,7 @@ export type CaptureError =
 
 export const toContentScriptSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("pick") }),
+  z.object({ type: z.literal("cancel-pick") }),
   z.object({ type: z.literal("isolate"), selector: cssSelectorSchema }),
   z.object({ type: z.literal("restore") }),
 ]);
@@ -42,6 +43,7 @@ export type ToContentScript = z.infer<typeof toContentScriptSchema>;
 export const toServiceWorkerSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("picked"), selector: cssSelectorSchema }),
   z.object({ type: z.literal("pick-cancelled") }),
+  z.object({ type: z.literal("cancel-received") }),
   z.object({ type: z.literal("isolated"), layout: isolatedLayoutSchema }),
   z.object({ type: z.literal("target-gone"), selector: cssSelectorSchema }),
   z.object({ type: z.literal("restored") }),

@@ -2,7 +2,7 @@ import { browser } from "wxt/browser";
 import { defineContentScript } from "wxt/utils/define-content-script";
 
 import { isolate, restore } from "../lib/content/isolate";
-import { pick } from "../lib/content/picker";
+import { cancelPick, pick } from "../lib/content/picker";
 import { uniqueSelector } from "../lib/content/selector";
 import { toContentScriptSchema } from "../lib/types";
 import type { ToContentScript, ToServiceWorker } from "../lib/types";
@@ -22,6 +22,12 @@ const handle = async (message: ToContentScript) => {
           ? { type: "picked", selector: uniqueSelector(outcome.element) }
           : { type: "pick-cancelled" }
       ) satisfies ToServiceWorker;
+    }
+
+    case "cancel-pick": {
+      cancelPick();
+
+      return { type: "cancel-received" } satisfies ToServiceWorker;
     }
 
     case "isolate": {

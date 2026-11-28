@@ -39,6 +39,8 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 
 - [Pick and save](./pick-and-save.md) covers hovering, moving to the parent with ArrowUp, clicking, the download, and the policy verdict.
 - [Cancel with Esc](./cancel-with-esc.md) covers ending the picker without a download and leaving the page as it was.
+- [Cancel with the toolbar button](./toolbar-cancel.md) covers pressing the toolbar button again while picking, with the same end state as Esc.
+- [Picker hint](./hint.md) covers the hint pill in the picker, its corner, and its absence from the PDF.
 - [Scroll position restored](./scroll-restored.md) covers saving below the fold and inside a scrolled container without moving either.
 - [Inline SVG pick](./svg-pick.md) covers picking a path inside an inline SVG and saving the whole SVG.
 - [Padding around the element](./padding.md) covers the 16 px top and 8 px side padding and how it shrinks at the viewport edge.

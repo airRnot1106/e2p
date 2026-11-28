@@ -16,7 +16,7 @@ e2p is a Chrome extension (MV3) that saves an element the user picks as a vector
 
 - **D1.** Accept the `chrome.debugger` infobar and the install-time all-sites permission warning.
 - **D2.** Paper size always fits the element (fit). No PR7.
-- **D3.** Start only from the toolbar button. Only one element can be selected. No `contextMenus` or `commands`.
+- **D3.** Start only from the toolbar button. Only one element can be selected. No `contextMenus` or `commands`. Pressing the button again while the picker is showing cancels the pick, the same as Esc. A press while printing or saving is ignored.
 - **D4.** Personal use. Chrome Web Store review is out of scope.
 - **D5.** The PDF keeps padding around the element by default, 16 CSS px at the top and 8 CSS px on the other sides, because text, shadows, and outlines often paint outside the element's border box. The padding shows the page's background. The paper stays as wide as the viewport. Wherever the element sat on the page, isolation places its left edge 8 CSS px from the left edge of the paper, or closer when the element is less than 16 CSS px narrower than the viewport, so that its right edge stays on the paper. The left padding is therefore the smaller of 8 CSS px and the room the viewport leaves beside the element, and the right padding is the smaller of 8 CSS px and the room left after that. An element as wide as the viewport gets no horizontal padding.
 
@@ -107,8 +107,8 @@ type ToServiceWorker =
 
 | Context | Owns |
 | --- | --- |
-| content script | `picker.ts` is the selection UI, with its overlay in a closed shadow root. `selector.ts` generates a unique selector. `isolate.ts` marks the DOM, injects `<style>`, measures, and restores, and calling it twice gives the same result |
-| service worker | `printer.ts` wraps each capture in `withDebugger(tabId, fn)`, which always detaches. It calls `setEmulatedMedia` and then `printToPDF`, checks the PDF page count, and reprints with more height if the count is wrong. `crop.ts` sets MediaBox and CropBox with pdf-lib. `session.ts` is the state machine that moves from idle to picking, capturing, saving, and back to idle, and every failure path goes through restore and detach |
+| content script | `picker.ts` is the selection UI, with its overlay in a closed shadow root. The overlay holds the hint text from `hint.ts` (`PICKER_HINT`) in a pill that `hintCorner` moves between the bottom-right and top-left corners away from the pointer and the highlight, and it is removed before isolation. `selector.ts` generates a unique selector. `isolate.ts` marks the DOM, injects `<style>`, measures, and restores, and calling it twice gives the same result |
+| service worker | `printer.ts` wraps each capture in `withDebugger(tabId, fn)`, which always detaches. It calls `setEmulatedMedia` and then `printToPDF`, checks the PDF page count, and reprints with more height if the count is wrong. `crop.ts` sets MediaBox and CropBox with pdf-lib. `session.ts` keeps one phase per tab (`session-phase.ts`: no entry for idle, then `starting`, `picking`, `cancelling`, `capturing`), and every failure path goes through restore and detach. A toolbar press in `picking` sends `cancel-pick` to the content script and moves to `cancelling`, and a press in any other phase of a running session is ignored |
 | offscreen document | Not used. pdf-lib runs inside the service worker, and the PDF is saved by passing a data URL to `chrome.downloads` |
 
 ### Minimal permissions
@@ -201,7 +201,7 @@ Scroll containers are captured as seen on screen. In `fixed-sticky`, only the ro
 ### PR4: picker (content script, changes interaction, review required)
 
 - [ ] Depends on: PR1 (can run in parallel with PR2)
-- [ ] Builds: the picker highlights the hovered element. The up arrow key moves to the parent and the down arrow key to a child. A click confirms and Esc cancels. The overlay lives in a closed shadow root so page CSS cannot affect it. `selector.ts` generates a unique selector
+- [ ] Builds: the picker highlights the hovered element. The up arrow key moves to the parent and the down arrow key to a child. A click confirms, and Esc or a second press of the toolbar button cancels. The overlay lives in a closed shadow root so page CSS cannot affect it, and shows a hint pill with these keys in a corner away from the pointer and the highlight. `selector.ts` generates a unique selector
 - [ ] Visible result: on `grid-flex`, hovering a card's heading, pressing the up arrow key once, and clicking selects the whole card
 - [ ] unit: for every fixture, `querySelectorAll` with a selector from `selector.ts` returns exactly one element
 - [ ] live: perform the steps above with Playwright. The selector in `picked` points to the whole card, and no overlay remains on the page after Esc. Attach screenshots of the interaction to the PR
