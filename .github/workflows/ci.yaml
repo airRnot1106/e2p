@@ -31,34 +31,8 @@ jobs:
       - run: pnpm check
 
   test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@v6.1.1
-        with:
-          version: 12.9.0
-      - uses: actions/setup-node@v7.1.0
-        with:
-          node-version: 24
-          cache: pnpm
-      - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y poppler-utils qpdf fonts-noto-cjk
-      - if: runner.os == 'macOS'
-        run: brew install poppler qpdf
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test
-
-  e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -71,6 +45,4 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
-      - run: pnpm test:e2e
+      - run: pnpm test

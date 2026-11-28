@@ -3,11 +3,11 @@ import { createReadStream, existsSync, statSync } from "node:fs";
 import http from "node:http";
 import path from "node:path";
 
-import {
-  FIXTURES_DIR,
-  PRIMARY_ORIGIN,
-  SECONDARY_ORIGIN,
-} from "./oracle/fixture-catalog.ts";
+export const FIXTURES_DIR = path.resolve(import.meta.dirname, "../../fixtures");
+export const PRIMARY_ORIGIN = "http://localhost:8001";
+export const SECONDARY_ORIGIN = "http://127.0.0.1:8002";
+
+export const fixtureUrl = (name: string) => `${PRIMARY_ORIGIN}/${name}`;
 
 export const FIXTURE_PORTS = [PRIMARY_ORIGIN, SECONDARY_ORIGIN].map((origin) =>
   Number(new URL(origin).port)

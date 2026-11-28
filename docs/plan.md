@@ -4,7 +4,7 @@ e2p is a Chrome extension (MV3) that saves an element the user picks as a vector
 
 ## What changes
 
-- Add an MV3 extension, the oracle, fixtures, and E2E tests to the empty repository.
+- Add an MV3 extension, the oracle's policy with its unit tests, and a project-local verification skill (`.claude/skills/verify-e2p/`) that drives the real extension, to the empty repository.
 - Generate PDFs with the approach the spike recommends:
   1. Hide everything except the target under `@media screen`.
   2. Force screen media through `chrome.debugger`.
@@ -20,7 +20,7 @@ e2p is a Chrome extension (MV3) that saves an element the user picks as a vector
 - **D4.** Personal use. Chrome Web Store review is out of scope.
 - **D5.** The PDF keeps padding around the element by default, 16 CSS px at the top and 8 CSS px on the other sides, because text, shadows, and outlines often paint outside the element's border box. The padding shows the page's background. The paper stays as wide as the viewport, so the element moves right only as far as the viewport allows. An element flush against the right edge gets no right padding, and an element as wide as the viewport gets no horizontal padding.
 
-Because of D3, E2E tests cannot reproduce the start action: Playwright cannot press the toolbar button. The E2E build alone therefore adds `host_permissions: ["http://localhost/*", "http://127.0.0.1/*"]`, and tests call the service worker's start handler directly. The production manifest does not get these permissions. A PR0 unit test checks that the two manifests differ only in this field.
+Because of D3, live checks cannot reproduce the start action: Playwright cannot press the toolbar button. The E2E build alone therefore adds `host_permissions: ["http://localhost/*", "http://127.0.0.1/*"]`, and the verify-e2p skill calls the service worker's start handler (`globalThis.e2pStartSession`) directly. The production manifest does not get these permissions. A unit test on `createManifest` checks that the two manifests differ only in this field.
 
 ## PR order and dependencies
 
@@ -36,13 +36,13 @@ PR0 scaffold
 
 | PR | Depends on | Files touched | Changes interaction (review required) |
 | --- | --- | --- | --- |
-| PR0 | none | `package.json`, `pnpm-workspace.yaml`, `tsconfig.json`, `wxt.config.ts`, `manifest.ts`, `entrypoints/background.ts`, `vitest.config.ts`, `playwright.config.ts`, `test/*` | No |
-| PR1 | PR0 | `test/oracle/*`, `test/fixtures/*`, `test/fixture-server.ts`, `scripts/*` | No |
-| PR2 | PR1 | `lib/types.ts`, `lib/content/isolate.ts`, `test/e2e/isolate.spec.ts` | No |
-| PR3 | PR2 | `lib/background/printer.ts`, `lib/background/crop.ts`, `test/e2e/capture.spec.ts` | No |
-| PR4 | PR1 | `lib/content/picker.ts`, `lib/content/selector.ts`, `test/e2e/picker.spec.ts` | Yes |
-| PR5 | PR3, PR4 | `lib/background/session.ts`, `entrypoints/background.ts`, `manifest.ts`, `test/e2e/flow.spec.ts` | Yes |
-| PR6 | PR5 | `lib/background/session.ts`, `lib/background/printer.ts`, `test/e2e/errors.spec.ts`, `test/fixtures/*` | Yes |
+| PR0 | none | `package.json`, `pnpm-workspace.yaml`, `tsconfig.json`, `wxt.config.ts`, `manifest.ts`, `entrypoints/background.ts`, `vitest.config.ts`, `test/*` | No |
+| PR1 | PR0 | `test/oracle/*`, `.claude/skills/verify-e2p/*` | No |
+| PR2 | PR1 | `lib/types.ts`, `lib/content/isolate.ts`, verify-e2p feature | No |
+| PR3 | PR2 | `lib/background/printer.ts`, `lib/background/crop.ts`, verify-e2p feature | No |
+| PR4 | PR1 | `lib/content/picker.ts`, `lib/content/selector.ts`, verify-e2p feature | Yes |
+| PR5 | PR3, PR4 | `lib/background/session.ts`, `entrypoints/background.ts`, `manifest.ts`, verify-e2p feature | Yes |
+| PR6 | PR5 | `lib/background/session.ts`, `lib/background/printer.ts`, verify-e2p feature and fixtures | Yes |
 
 ## Design
 
@@ -124,19 +124,25 @@ The production build has no `host_permissions`. Only the E2E build adds localhos
 
 ## PR details
 
-Each PR is verified with three boxes: unit, live (driving the real extension), and perf. Live checks load the unpacked extension with `launchPersistentContext` and use fixtures marked with `[data-e2p-target]`.
+Each PR is verified with three boxes: unit, live (driving the real extension), and perf.
+
+### Verification approach
+
+- **Unit (`pnpm test`, CI).** Only pure unit tests that start no external process: no browser, no poppler or qpdf, and no `wxt build`. npm packages used in-process, such as pdf-lib, pngjs, and zod, are allowed. CI runs them in one ubuntu-latest job, next to the `check` job.
+- **Live (the verify-e2p skill, by hand or by an agent).** `.claude/skills/verify-e2p/SKILL.md` builds the E2E variant, launches Chromium with the unpacked extension, serves the fixtures from `http://localhost:8001` and `http://127.0.0.1:8002`, starts a session through `e2pStartSession`, drives the picker with the mouse and keys, and judges the downloaded PDF with the policy in `test/oracle/policy.ts`. It needs poppler and qpdf on PATH. Its evidence goes to `test-results/verify-e2p/evidence/`, and cleanup keeps it. The feature map in `.claude/skills/verify-e2p/features/` lists the journeys each PR's live box refers to.
+- Fixtures are in `.claude/skills/verify-e2p/fixtures/`, and the oracle fixtures mark their target with `[data-e2p-target]`.
 
 ### PR0: scaffold
 
 - [x] Depends on: none
 - [x] Files touched: see the table above
-- [x] Builds: pnpm, TypeScript, building with WXT, the MV3 manifest skeleton, vitest, and the Playwright E2E setup
+- [x] Builds: pnpm, TypeScript, building with WXT, the MV3 manifest skeleton, and vitest
 - [ ] The content script is not listed in the manifest. WXT's `registration: "runtime"` injects it when the toolbar button is pressed (PR2 onward)
-- [x] Visible result: `pnpm build` produces the extension in `.output/chrome-mv3/`, and `pnpm build:e2e` in `.output/chrome-mv3-e2e/`. E2E checks that its service worker starts
+- [x] Visible result: `pnpm build` produces the extension in `.output/chrome-mv3/`, and `pnpm build:e2e` in `.output/chrome-mv3-e2e/`. The skill's launch and doctor check that its service worker starts
 - [x] unit: `pnpm test` passes
-- [x] live: `pnpm test:e2e` checks that the service worker URL starts with `chrome-extension://` and that the loaded manifest is the E2E build's
+- [x] live: verify-e2p's `launch.ts` and `doctor.ts` check that the extension's service worker is running and that the loaded manifest is the E2E build's
 - [x] perf: not applicable (no runtime work yet)
-- [x] Generate the production and E2E manifests and check in a unit test that they differ only in `host_permissions`
+- [x] Generate the production and E2E manifests and check in a unit test on `createManifest` that they differ only in `host_permissions`
 
 ### PR1: oracle and fixtures
 
@@ -149,20 +155,16 @@ Each PR is verified with three boxes: unit, live (driving the real extension), a
     - `single-page-fit`: the PDF has exactly one page, and the page is the size of the target on screen.
     - `words-in-place`: each word in the PDF sits where the same characters sit on screen.
     - `graphics-match`: with all text masked, the PDF looks like the screen. Backgrounds, images, and canvas are there, and nothing from outside the target is.
-  - Evidence is what the measurement layer collects. On the screen side, `screen-evidence.ts` collects one box per visible code point (NFKC, clipped to the target and its overflow ancestors, including open and closed shadow roots and cross-origin iframes), the visible external links, the target's size, and a screenshot of the target. On the PDF side, `pdf-evidence.ts` reads words with boxes from `pdftotext -bbox -raw -cropbox`, link URIs, the page count and size, a raster at the device scale, and the qpdf status. The PDF decides how characters group into words, and each word claims the matching run in the screen's character stream.
+  - Evidence is what the measurement layer collects. On the screen side, `screen-evidence.ts` (now in the verify-e2p skill's `scripts/lib/`) collects one box per visible code point (NFKC, clipped to the target and its overflow ancestors, including open and closed shadow roots and cross-origin iframes), the visible external links, the target's size, and a screenshot of the target. On the PDF side, `pdf-evidence.ts` (also in the skill) reads words with boxes from `pdftotext -bbox -raw -cropbox`, link URIs, the page count and size, a raster at the device scale, and the qpdf status. The PDF decides how characters group into words, and each word claims the matching run in the screen's character stream.
   - Calibration (`calibration.ts`) holds the numbers, chosen by OS family (darwin, linux). A fixture can override a limit in its `e2p-fuzzy` meta. Each limit records its measured basis as data: the largest value good PDFs reached, the noise floor, and the nearest mutant it exists to catch.
-- [x] Builds: 13 synthetic fixtures in `test/fixtures/`. Ten are ported from the spike. Three reproduce what the spike found on real sites, so no site snapshots are committed. `print-css` has a print stylesheet that appends link URLs and hides an element. `float-right` has a floated infobox. `fixed-header` has a fixed header over a tall target. Only `canvas` overrides a limit, because text drawn into the canvas is pixels that the text mask does not cover.
+- [x] Builds: 13 synthetic fixtures, now in `.claude/skills/verify-e2p/fixtures/`. Ten are ported from the spike. Three reproduce what the spike found on real sites, so no site snapshots are committed. `print-css` has a print stylesheet that appends link URLs and hides an element. `float-right` has a floated infobox. `fixed-header` has a fixed header over a tall target. Only `canvas` overrides a limit, because text drawn into the canvas is pixels that the text mask does not cover.
 - [x] Builds: no committed reference images. The screen evidence is taken live, in the same run and on the same machine as the PDFs, from the unmodified page with only fixed and sticky elements outside the target hidden. It is never taken from the code that produces PDFs.
-- [x] Builds: a reference capturer (the recommended method, in Playwright) and a mutation table that turns it into known-bad PDFs.
-  - Nine realistic mutations: extra-page, text-missing, offset, print-css, links-missing, rasterized, shrink, fixed-bleed, float-crop. Each fails the clause that took over the check that caught it before.
-  - Seven clause-isolating mutations: broken-xref (well-formed), raster-only (text-selectable), blank-page and white-margin (single-page-fit), narrow-letters (words-in-place), no-backgrounds and blank-canvas (graphics-match). Each fails only its clause on every fixture it applies to. links-missing and fixed-bleed also fail only one clause, links-preserved and graphics-match.
-- [x] Visible result: `pnpm oracle <pdf> <fixture-name>` takes the screen evidence of the fixture live, prints each clause with its measured value and limit, and exits non-zero on failure.
-- [x] unit: for every fixture, a fresh reference-capturer PDF meets every clause. For every applicable fixture and mutation, the test asserts the exact set of failing clauses. For every clause, some mutant fails only that clause. The verdicts the replaced oracle gave are pinned in `test/oracle/__pins__/verdicts.json`, and a test checks through a mapping table that every good PDF still passes and every old mutant still fails a clause that took over one of its failing checks. Each clause, the word matching, the PDF transforms, and the calibration rule also have direct tests on small inputs.
-- [x] Metamorphic: capturing the same target twice, after scrolling the page elsewhere, and after moving the target within the page gives equivalent evidence (the same words and boxes, page count, size, links, and masked raster) and meets every clause.
-- [x] live: the fixture server serves two origins, the cross-origin iframe renders from the second one, and its text reaches the screen evidence and the PDF. This runs in `pnpm test`, because no extension code is involved yet.
-- [x] CI runs `pnpm test` on ubuntu-latest and macos-latest.
-- [x] Manual: `pnpm smoke:real` captures a Wikipedia infobox, an MDN article body, and a GitHub README live, and judges each against screen evidence taken the same independent way. Output goes to `test-results/smoke/` only
+- [x] Builds: the policy takes the padding the page is expected to carry (`extensionPagePadding`, D5), so `single-page-fit`, `words-in-place`, and `graphics-match` judge the extension's padded page against the target on screen.
+- [x] unit: each clause has a passing case and at least one failing case on hand-built evidence, and so do the padding rule, the word matching, the mask, the banded comparison, and the calibration placement rule.
+- [x] live: verify-e2p judges the extension's PDFs with this policy, and the fixture server serves two origins so that `iframe-cross` renders its frame from the second one.
+- [x] CI runs `pnpm test` on ubuntu-latest.
 - [x] perf: not applicable
+- Removed on 2026-11-28 to keep `pnpm test` free of external processes: the Playwright reference capturer, the mutation table and PDF transforms, the parallel judge pool, the verdict pins, the metamorphic checks, `pnpm oracle`, and `pnpm smoke:real`. The calibration values they measured stay in `calibration.ts` with their recorded basis.
 
 Each limit is four times the largest value good PDFs reached, after raising that value to a noise floor of a quarter CSS pixel for geometry and 0.001 for masked pixel shares. The mutant a limit exists to catch must reach at least four times the limit, and a unit test enforces both. The vertical position of a word is compared against the band of offsets, as a share of the character height, that good PDFs show on that OS, because the font bounding boxes pdftotext reports differ between macOS and Linux.
 
@@ -187,10 +189,10 @@ Scroll containers are captured as seen on screen. In `fixed-sticky`, only the ro
 - [ ] Builds: `capture(target)`, which returns a `CaptureResult`
   - Order: attach with `withDebugger`, call `Emulation.setEmulatedMedia({ media: "screen" })`, call `printToPDF` on viewport-wide paper, check the page count and reprint with more height at most twice, crop, and detach
 - [ ] Visible result: given one selector, returns a PDF of just that element
-- [ ] unit: check that `crop.ts` sets MediaBox and CropBox and that the result passes qpdf
+- [x] unit: check that `crop.ts` sets MediaBox and CropBox (`test/crop.test.ts`). That the result passes qpdf is checked live by verify-e2p's `well-formed` clause
 - [ ] live: call `capture` from the service worker and meet the oracle criteria on every fixture
   - Synthetic fixtures: every policy clause holds under the calibration for the OS family and the fixture's override
-  - Real sites (`pnpm smoke:real`, manual): every visible character is selectable text, as on synthetic fixtures. Only the graphics limits are relaxed, and MDN's visual difference does not exceed its current value (0.05)
+  - Real sites (manual, see Open issues): every visible character is selectable text, as on synthetic fixtures. Only the graphics limits are relaxed, and MDN's visual difference does not exceed its current value (0.05)
   - `shadow` fits on one page
   - Text is extractable from Wikipedia's infobox (`float: right`)
 - [ ] perf: median time from calling `capture` to receiving the PDF on `tall` and the GitHub README (5 runs each). This PR sets the baseline, and later PRs fail at more than 1.5 times it
@@ -203,7 +205,7 @@ Scroll containers are captured as seen on screen. In `fixed-sticky`, only the ro
 - [ ] Visible result: on `grid-flex`, hovering a card's heading, pressing the up arrow key once, and clicking selects the whole card
 - [ ] unit: for every fixture, `querySelectorAll` with a selector from `selector.ts` returns exactly one element
 - [ ] live: perform the steps above with Playwright. The selector in `picked` points to the whole card, and no overlay remains on the page after Esc. Attach screenshots of the interaction to the PR
-- [ ] perf: move the mouse 100 times on the live GitHub README from `pnpm smoke:real` and record the p95 time per highlight update. Fail above 16ms
+- [ ] perf: move the mouse 100 times on the live GitHub README and record the p95 time per highlight update. Fail above 16ms
 
 ### PR5: start and save (review required)
 
@@ -229,18 +231,19 @@ Scroll containers are captured as seen on screen. In `fixed-sticky`, only the ro
 ## Open issues
 
 - **Residual difference on MDN**
-  - A visual difference remains, and its cause is unknown. The spike measured about 0.05 on one article. On 2026-11-28, `pnpm smoke:real` measured 0.0432 overall and 0.618 in the worst band on the `aspect-ratio` article, before text was masked.
+  - A visual difference remains, and its cause is unknown. The spike measured about 0.05 on one article. On 2026-11-28, the former `pnpm smoke:real` script measured 0.0432 overall and 0.618 in the worst band on the `aspect-ratio` article, before text was masked.
   - MDN also generates playground and issue-report URLs per page load, so `links-preserved` differs between any two loads of the same article and is informational on real sites.
   - PR3 checks only that the masked graphics difference does not exceed the current value.
-- **The `shrink` mutant is unsettled on Linux**
-  - The Linux limits come from the phase-1 ubuntu-latest run, whose PDFs were judged by this oracle on macOS with poppler 26.11. Ubuntu ships poppler 26.01. CI run 46134426249 on commit 9abd9c1 passed the `test` job on ubuntu-latest, which confirms them.
-  - The `shrink` mutant zooms the target to 0.97, and the clauses it fails besides `single-page-fit` depend on font rendering. Its outcome on `text-selectable`, `words-in-place`, and `graphics-match` is left unsettled on Linux until a Linux run measures it.
+- **The Linux calibration is no longer exercised**
+  - The Linux limits come from the phase-1 ubuntu-latest run and were confirmed by CI run 46134426249 on commit 9abd9c1. CI no longer runs any browser, so nothing checks them on Linux now. verify-e2p runs on the machine it is invoked on.
 - **What the measurement cannot see**
   - Words are compared by their edges, so a glyph misplaced inside a word goes unnoticed.
   - The pixel comparison does not count a change between very light colors and white, such as losing a `#def` background. `no-backgrounds` therefore applies only to fixtures with darker backgrounds.
   - Text inside an SVG image is drawn as PDF text but is not on-screen text, so the text mask does not cover it. `narrow-letters` therefore skips `lazy-img`.
   - Links inside shadow roots and iframes are not collected on the screen side.
 - **Real sites are covered only manually**
-  - No real-site snapshots are committed, so `pnpm test` cannot catch a regression that only real sites trigger. `pnpm smoke:real` has to be run by hand.
+  - No real-site snapshots are committed, so nothing automatic catches a regression that only real sites trigger. The E2E build has host permissions only for localhost, so verify-e2p cannot drive the extension on a real site. A real-site check needs the production build loaded by hand.
+- **Live checks are not in CI**
+  - Every check that needs Chromium, poppler, or qpdf lives in the verify-e2p skill and runs only when someone invokes it. A change that breaks the picker, isolation, or printing passes CI until a skill run catches it.
 - **The production `activeTab` path**
   - E2E does not exercise it. Only PR5's manual check covers it.

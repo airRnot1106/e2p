@@ -3,6 +3,8 @@ import { PNG } from "pngjs";
 
 import type { Box, CssRect } from "./evidence.ts";
 
+export const DEVICE_SCALE_FACTOR = 2;
+
 export interface DevicePixelRect {
   readonly x: number;
   readonly y: number;
@@ -27,7 +29,13 @@ export interface BandedResult {
   readonly worstBand: number;
 }
 
-const crop = (img: PNG, x: number, y: number, w: number, h: number) => {
+export const cropPng = (
+  img: PNG,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+) => {
   const out = new PNG({ width: w, height: h });
   PNG.bitblt(img, out, x, y, w, h, 0, 0);
 
@@ -77,7 +85,7 @@ export const compareBanded = (
 
   for (let y0 = 0; y0 < fullH; y0 += band) {
     const h = Math.min(band, fullH - y0);
-    const a = crop(ref, shift, shift + y0, w, h);
+    const a = cropPng(ref, shift, shift + y0, w, h);
     const bandMask = mask.subarray(y0 * w, (y0 + h) * w);
     const masked: number[] = [];
 
@@ -97,7 +105,7 @@ export const compareBanded = (
 
     for (let dy = -shift; dy <= shift && best > 0; dy += 1) {
       for (let dx = -shift; dx <= shift && best > 0; dx += 1) {
-        const b = crop(got, shift + dx, shift + y0 + dy, w, h);
+        const b = cropPng(got, shift + dx, shift + y0 + dy, w, h);
 
         for (const i of masked) {
           b.data.set(a.data.subarray(i * 4, i * 4 + 4), i * 4);

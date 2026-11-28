@@ -2,7 +2,12 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import type { CssSize, PdfEvidence, PdfWord, QpdfStatus } from "./evidence.ts";
+import type {
+  CssSize,
+  PdfEvidence,
+  PdfWord,
+  QpdfStatus,
+} from "../../../../../test/oracle/evidence.ts";
 import { RASTER_DPI } from "./page.ts";
 import { runTool, runToolOrThrow } from "./tools.ts";
 
@@ -209,7 +214,6 @@ export const extractUriLinks = (pdfPath: string) => {
       qdf,
     ]);
 
-    // WARNING: qpdf exits with 3 when it only warned, and it still writes the output
     if (status !== 0 && status !== QPDF_STATUS_WARNINGS_ONLY) {
       throw new Error(`qpdf --qdf failed with ${status}: ${stderr.trim()}`);
     }

@@ -1,10 +1,5 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
-
-import { PDFDocument, PDFString, StandardFonts } from "pdf-lib";
 import { PNG } from "pngjs";
-import { afterAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import {
   CALIBRATION,
@@ -23,79 +18,20 @@ import type {
   ScreenChar,
   ScreenEvidence,
 } from "./evidence.ts";
-import { loadFixture } from "./fixture-catalog.ts";
-import { compareEvidence } from "./judge.ts";
 import {
-  extractUriLinks,
-  parseBboxWords,
-  readFirstPageWords,
-  readPdfEvidence,
-  readPdfInfo,
-  readQpdfStatus,
-} from "./pdf-evidence.ts";
+  extensionPagePadding,
+  failingClauses,
+  judgePolicy,
+  NO_PADDING,
+} from "./policy.ts";
+import type { PagePadding } from "./policy.ts";
 import {
-  appendBlankPage,
-  breakCrossReference,
-  extendPage,
-  prependToContent,
-} from "./pdf-transforms.ts";
-import { failingClauses, judgePolicy } from "./policy.ts";
-import { MissingToolError, runTool } from "./tools.ts";
-import { pinRegressions } from "./verdict-pins.ts";
-import { BANDED_DEFAULTS, compareBanded, maskRects } from "./visual.ts";
+  BANDED_DEFAULTS,
+  compareBanded,
+  DEVICE_SCALE_FACTOR,
+  maskRects,
+} from "./visual.ts";
 import { matchWords } from "./word-match.ts";
-
-const dir = mkdtempSync(path.join(tmpdir(), "e2p-checks-"));
-
-interface TinyPdf {
-  readonly text?: string;
-  readonly links?: readonly string[];
-  readonly pages?: number;
-  readonly sizePt?: readonly [number, number];
-}
-
-const tinyPdfBytes = async ({
-  text = "",
-  links = [],
-  pages = 1,
-  sizePt = [150, 75],
-}: TinyPdf) => {
-  const doc = await PDFDocument.create();
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-
-  for (let i = 0; i < pages; i += 1) {
-    const page = doc.addPage([...sizePt]);
-
-    if (text) {
-      page.drawText(text, { x: 6, y: sizePt[1] - 20, size: 10, font });
-    }
-
-    for (const uri of links) {
-      const annot = doc.context.obj({
-        Type: "Annot",
-        Subtype: "Link",
-        Rect: [0, 0, 50, 20],
-        Border: [0, 0, 0],
-        A: { Type: "Action", S: "URI", URI: PDFString.of(uri) },
-      });
-
-      page.node.addAnnot(doc.context.register(annot));
-    }
-  }
-
-  return await doc.save();
-};
-
-const writeTemp = (name: string, bytes: Uint8Array) => {
-  const file = path.join(dir, `${name}.pdf`);
-
-  writeFileSync(file, bytes);
-
-  return file;
-};
-
-const tinyPdf = async (name: string, spec: TinyPdf) =>
-  writeTemp(name, await tinyPdfBytes(spec));
 
 const solidPng = (
   width: number,
@@ -179,16 +115,16 @@ const namedLimits = (
     limit ? [[`${owner} ${name}`, limit] as const] : []
   );
 
-const failing = (screen: Partial<ScreenEvidence>, pdf: Partial<PdfEvidence>) =>
+const failing = (
+  screen: Partial<ScreenEvidence>,
+  pdf: Partial<PdfEvidence>,
+  padding: PagePadding = NO_PADDING
+) =>
   failingClauses(
-    judgePolicy({ screen: screenOf(screen), pdf: pdfOf(pdf) }, darwin)
+    judgePolicy({ screen: screenOf(screen), pdf: pdfOf(pdf) }, darwin, padding)
   );
 
 describe("the oracle", () => {
-  afterAll(() => {
-    rmSync(dir, { recursive: true, force: true });
-  });
-
   describe("the calibration", () => {
     const limits = [
       ...Object.entries(CALIBRATION).flatMap(([os, record]) =>
@@ -214,24 +150,6 @@ describe("the oracle", () => {
       }
     });
 
-    it("takes a fixture's override from its e2p-fuzzy meta, and its measured basis agrees", () => {
-      const { calibrationOverride } = loadFixture("canvas");
-
-      expect(calibrationOverride).toStrictEqual(
-        Object.fromEntries(
-          Object.entries(OVERRIDE_BASIS.canvas ?? {}).map(([name, limit]) => [
-            name,
-            limit.value,
-          ])
-        )
-      );
-      expect(loadFixture("dark").calibrationOverride).toStrictEqual({});
-      expect(calibrationFor("darwin", calibrationOverride)).toMatchObject({
-        ...calibrationOverride,
-        wordXPx: CALIBRATION.darwin.limits.wordXPx.value,
-      });
-    });
-
     it("rejects unknown and negative override entries", () => {
       expect(parseCalibrationOverride("graphicsOverall=0.02")).toStrictEqual({
         graphicsOverall: 0.02,
@@ -248,50 +166,6 @@ describe("the oracle", () => {
       expect(osFamily("darwin")).toBe("darwin");
       expect(osFamily("linux")).toBe("linux");
       expect(() => osFamily("win32")).toThrow(/no calibration/u);
-    });
-  });
-
-  describe("the PDF evidence", () => {
-    it("reads words with boxes in CSS px, links, page count, size, and qpdf status", async () => {
-      const pdf = await tinyPdf("evidence", {
-        text: "Hello oracle",
-        links: ["https://example.com/a", "https://example.com/b?q=(1)"],
-        sizePt: [300, 150],
-      });
-
-      const evidence = readPdfEvidence(pdf);
-
-      expect(evidence.words.map((w) => w.text)).toStrictEqual([
-        "Hello",
-        "oracle",
-      ]);
-      expect(evidence.words[0]?.box[0]).toBeCloseTo(8, 0);
-      expect(evidence.links).toStrictEqual([
-        "https://example.com/a",
-        "https://example.com/b?q=(1)",
-      ]);
-      expect(evidence).toMatchObject({
-        pages: 1,
-        pageSize: { width: 400, height: 200 },
-        qpdf: { status: 0 },
-      });
-      expect(PNG.sync.read(Buffer.from(evidence.raster)).width).toBe(800);
-    });
-
-    it("decodes the entities pdftotext writes", () => {
-      expect(
-        parseBboxWords(
-          '<word xMin="0.75" yMin="1.5" xMax="7.5" yMax="15">a&amp;b&lt;&quot;</word>'
-        )
-      ).toStrictEqual([{ text: 'a&b<"', box: [1, 2, 10, 20] }]);
-    });
-
-    it("lists each URI once", async () => {
-      const pdf = await tinyPdf("links", {
-        links: ["https://example.com/a", "https://example.com/a"],
-      });
-
-      expect(extractUriLinks(pdf)).toStrictEqual(["https://example.com/a"]);
     });
   });
 
@@ -397,6 +271,76 @@ describe("the oracle", () => {
     });
   });
 
+  describe("a page with padding around the target", () => {
+    const padding: PagePadding = { top: 16, right: 8, bottom: 8, left: 8 };
+    const left = padding.left * DEVICE_SCALE_FACTOR;
+    const top = padding.top * DEVICE_SCALE_FACTOR;
+    const screenshot = pngBytes(solidPng(200, 100, stripes(0)));
+
+    const paddedRaster = pngBytes(
+      solidPng(232, 148, (x, y) => {
+        const inside = x >= left && x < left + 200 && y >= top && y < top + 100;
+
+        return inside ? stripes(0)(x - left) : 255;
+      })
+    );
+
+    const padded: Partial<PdfEvidence> = {
+      pageSize: { width: 116, height: 74 },
+      words: [wordAt("Hello", [8, 11.5, 58, 31.5])],
+      raster: paddedRaster,
+    };
+
+    it("passes every clause when the policy is given that padding", () => {
+      expect(failing({ screenshot }, padded, padding)).toStrictEqual([]);
+    });
+
+    it("fails the size, the word positions, and the graphics when the policy expects no padding", () => {
+      expect(failing({ screenshot }, padded)).toStrictEqual([
+        "single-page-fit",
+        "words-in-place",
+        "graphics-match",
+      ]);
+    });
+
+    it("fails single-page-fit when the page lacks the expected padding", () => {
+      expect(
+        failing({}, { pageSize: { width: 100, height: 50 } }, padding)
+      ).toContain("single-page-fit");
+    });
+  });
+
+  describe(extensionPagePadding, () => {
+    it("pads 16 px at the top and 8 px on the other sides when the viewport has room", () => {
+      expect(extensionPagePadding(400, 1280)).toStrictEqual({
+        top: 16,
+        right: 8,
+        bottom: 8,
+        left: 8,
+      });
+    });
+
+    it("gives the left side the room first and the right side what is left", () => {
+      expect(extensionPagePadding(1268, 1280)).toMatchObject({
+        left: 8,
+        right: 4,
+      });
+      expect(extensionPagePadding(1275, 1280)).toMatchObject({
+        left: 5,
+        right: 0,
+      });
+    });
+
+    it("drops the horizontal padding for a target as wide as the viewport", () => {
+      expect(extensionPagePadding(1280, 1280)).toStrictEqual({
+        top: 16,
+        right: 0,
+        bottom: 8,
+        left: 0,
+      });
+    });
+  });
+
   describe("the mask", () => {
     it("covers each text box padded by two device pixels, and each ignored rect", () => {
       expect(
@@ -460,127 +404,6 @@ describe("the oracle", () => {
       const { overall, worstBand } = compareBanded(ref, got, []);
       expect(worstBand).toBeGreaterThan(0.9);
       expect(overall).toBeLessThan(0.2);
-    });
-  });
-
-  describe("the PDF mutations", () => {
-    it("break the cross-reference table so that qpdf warns", async () => {
-      const broken = writeTemp(
-        "broken",
-        await breakCrossReference(await tinyPdfBytes({ text: "ok" }))
-      );
-
-      expect(readQpdfStatus(broken).status).not.toBe(0);
-      expect(readFirstPageWords(broken).map((w) => w.text)).toStrictEqual([
-        "ok",
-      ]);
-    });
-
-    it("append a blank page of the same size", async () => {
-      const pdf = writeTemp(
-        "blank-page",
-        await appendBlankPage(await tinyPdfBytes({ text: "ok" }))
-      );
-
-      expect(readPdfInfo(pdf)).toStrictEqual({
-        pages: 2,
-        pageSize: { width: 200, height: 100 },
-      });
-    });
-
-    it("extend the page to the right and down, keeping the words in place", async () => {
-      const original = await tinyPdfBytes({ text: "ok" });
-      const pdf = writeTemp("margin", await extendPage(original, 8));
-      const before = readFirstPageWords(writeTemp("margin-before", original));
-
-      expect(readPdfInfo(pdf).pageSize).toStrictEqual({
-        width: 208,
-        height: 108,
-      });
-      expect(readFirstPageWords(pdf)).toStrictEqual(before);
-    });
-
-    it("draw the text narrower without moving its start", async () => {
-      const original = await tinyPdfBytes({ text: "Hello" });
-
-      const narrow = writeTemp(
-        "narrow",
-        await prependToContent(original, "50 Tz\n")
-      );
-
-      const [before] = readFirstPageWords(writeTemp("narrow-before", original));
-      const [after] = readFirstPageWords(narrow);
-
-      expect(after?.box[0]).toBeCloseTo(before?.box[0] ?? Number.NaN, 1);
-      expect((after?.box[2] ?? 0) - (after?.box[0] ?? 0)).toBeCloseTo(
-        ((before?.box[2] ?? 0) - (before?.box[0] ?? 0)) / 2,
-        0
-      );
-    });
-  });
-
-  describe(compareEvidence, () => {
-    it("finds two PDFs with the same evidence equivalent", () => {
-      expect(
-        compareEvidence(pdfOf(), pdfOf(), screenOf(), darwin).differences
-      ).toStrictEqual([]);
-    });
-
-    it("names what differs", () => {
-      const moved = pdfOf({ words: [wordAt("Hello", [5, -4.5, 55, 15.5])] });
-
-      expect(
-        compareEvidence(pdfOf(), moved, screenOf(), darwin).differences
-      ).toStrictEqual(["a word box moved by 5.00 px"]);
-    });
-  });
-
-  describe(pinRegressions, () => {
-    it("accepts a mutant that fails a clause that took over one of its failed checks", () => {
-      expect(
-        pinRegressions(
-          {
-            "x/good": { text: "pass" },
-            "x/offset": { visual: "fail", text: "fail" },
-          },
-          new Map([
-            ["x/good", []],
-            ["x/offset", ["text-selectable"]],
-          ])
-        )
-      ).toStrictEqual([]);
-    });
-
-    it("reports a failing good PDF and a mutant that now passes", () => {
-      expect(
-        pinRegressions(
-          { "x/good": { text: "pass" }, "x/shrink": { size: "fail" } },
-          new Map([
-            ["x/good", ["graphics-match"]],
-            ["x/shrink", ["words-in-place"]],
-          ])
-        )
-      ).toStrictEqual([
-        "x/good: a good PDF fails graphics-match",
-        "x/shrink: failed size before, but single-page-fit pass now",
-      ]);
-    });
-  });
-
-  describe("missing tools", () => {
-    it("name the binary that is not on PATH", () => {
-      const saved = process.env.PATH;
-
-      process.env.PATH = "";
-
-      try {
-        expect(() => runTool("qpdf", ["--version"])).toThrow(MissingToolError);
-        expect(() => runTool("qpdf", ["--version"])).toThrow(
-          /needs `qpdf` on PATH/u
-        );
-      } finally {
-        process.env.PATH = saved;
-      }
     });
   });
 });

@@ -1,21 +1,12 @@
-import { chromium } from "@playwright/test";
-import type { Browser, Locator, Page } from "@playwright/test";
+import type { Locator, Page } from "playwright-core";
 
-export const VIEWPORT = { width: 1280, height: 900 } as const;
-export const DEVICE_SCALE_FACTOR = 2;
+import { DEVICE_SCALE_FACTOR } from "../../../../../test/oracle/visual.ts";
+
 const CSS_PX_PER_INCH = 96;
+const READY_TIMEOUT_MS = 15_000;
+
 export const RASTER_DPI = DEVICE_SCALE_FACTOR * CSS_PX_PER_INCH;
 export const TARGET_SELECTOR = "[data-e2p-target]";
-
-export const launchBrowser = async () =>
-  await chromium.launch({ headless: true });
-
-export const newContext = async (browser: Browser) =>
-  await browser.newContext({
-    viewport: VIEWPORT,
-    deviceScaleFactor: DEVICE_SCALE_FACTOR,
-    colorScheme: "light",
-  });
 
 export const nextFrames = async (page: Page) => {
   await page.evaluate(async () => {
@@ -52,6 +43,23 @@ const scrollThroughTarget = async (target: Locator) => {
   });
 };
 
+const markTarget = async (page: Page, markSelector: string) => {
+  await page.locator(markSelector).first().waitFor();
+  await page.evaluate((sel) => {
+    const target = document.querySelector(sel);
+
+    for (const marked of document.querySelectorAll<HTMLElement>(
+      "[data-e2p-target]"
+    )) {
+      if (marked !== target) {
+        delete marked.dataset.e2pTarget;
+      }
+    }
+
+    target?.toggleAttribute("data-e2p-target", true);
+  }, markSelector);
+};
+
 export const openTarget = async (
   page: Page,
   url: string,
@@ -60,12 +68,7 @@ export const openTarget = async (
   await page.goto(url, { waitUntil: "load" });
 
   if (markSelector !== undefined && markSelector !== "") {
-    await page.locator(markSelector).first().waitFor();
-    await page.evaluate(
-      (sel) =>
-        document.querySelector(sel)?.toggleAttribute("data-e2p-target", true),
-      markSelector
-    );
+    await markTarget(page, markSelector);
   }
 
   const target = page.locator(TARGET_SELECTOR).first();
@@ -87,7 +90,7 @@ export const openTarget = async (
       return imagesReady && !document.querySelector("[data-e2p-wait]");
     },
     TARGET_SELECTOR,
-    { timeout: 15_000 }
+    { timeout: READY_TIMEOUT_MS }
   );
   await page.evaluate(async () => {
     await document.fonts.ready;

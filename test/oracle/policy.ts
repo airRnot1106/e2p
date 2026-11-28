@@ -1,7 +1,18 @@
+import { CROP_PADDING_PX } from "../../lib/crop-padding.ts";
 import type { Calibration } from "./calibration.ts";
-import type { Evidence, PdfEvidence, ScreenEvidence } from "./evidence.ts";
-import { DEVICE_SCALE_FACTOR } from "./page.ts";
-import { compareBanded, decodePng, maskRects } from "./visual.ts";
+import type {
+  Evidence,
+  PdfEvidence,
+  PdfWord,
+  ScreenEvidence,
+} from "./evidence.ts";
+import {
+  compareBanded,
+  cropPng,
+  decodePng,
+  DEVICE_SCALE_FACTOR,
+  maskRects,
+} from "./visual.ts";
 import { matchWords, normalizeText } from "./word-match.ts";
 import type { WordMatching } from "./word-match.ts";
 
@@ -23,7 +34,7 @@ export const CLAUSES = [
   {
     id: "single-page-fit",
     statement:
-      "The PDF has exactly one page, and the page is the size of the target on screen.",
+      "The PDF has exactly one page, and the page is the size of the target on screen plus the padding the page is expected to carry around it.",
   },
   {
     id: "words-in-place",
@@ -52,6 +63,32 @@ export interface PolicyVerdict {
   readonly pass: boolean;
   readonly clauses: readonly ClauseVerdict[];
 }
+
+export interface PagePadding {
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly left: number;
+}
+
+export const NO_PADDING: PagePadding = { top: 0, right: 0, bottom: 0, left: 0 };
+
+export const extensionPagePadding = (
+  targetWidth: number,
+  paperWidth: number
+) => {
+  const room = Math.max(0, paperWidth - targetWidth);
+  const left = Math.min(CROP_PADDING_PX.left, room);
+
+  const padding: PagePadding = {
+    top: CROP_PADDING_PX.top,
+    right: Math.min(CROP_PADDING_PX.right, room - left),
+    bottom: CROP_PADDING_PX.bottom,
+    left,
+  };
+
+  return padding;
+};
 
 const QPDF_WARNING = /WARNING/iu;
 const MISSING_SAMPLE_CHARS = 40;
@@ -139,10 +176,13 @@ const judgeLinksPreserved = (screen: ScreenEvidence, pdf: PdfEvidence) => {
 const judgeSinglePageFit = (
   screen: ScreenEvidence,
   pdf: PdfEvidence,
-  calibration: Calibration
+  calibration: Calibration,
+  padding: PagePadding
 ) => {
-  const widthError = Math.abs(pdf.pageSize.width - screen.size.width);
-  const heightError = Math.abs(pdf.pageSize.height - screen.size.height);
+  const width = screen.size.width + padding.left + padding.right;
+  const height = screen.size.height + padding.top + padding.bottom;
+  const widthError = Math.abs(pdf.pageSize.width - width);
+  const heightError = Math.abs(pdf.pageSize.height - height);
 
   const pass =
     pdf.pages === 1 &&
@@ -152,7 +192,7 @@ const judgeSinglePageFit = (
   const verdict: ClauseVerdict = {
     id: "single-page-fit",
     pass,
-    detail: `${pdf.pages} page(s) of ${fmt(pdf.pageSize.width)}×${fmt(pdf.pageSize.height)} CSS px for a ${fmt(screen.size.width)}×${fmt(screen.size.height)} target (±${calibration.pageSizePx})`,
+    detail: `${pdf.pages} page(s) of ${fmt(pdf.pageSize.width)}×${fmt(pdf.pageSize.height)} CSS px for a ${fmt(screen.size.width)}×${fmt(screen.size.height)} target, expected ${fmt(width)}×${fmt(height)} with padding ${padding.top}/${padding.right}/${padding.bottom}/${padding.left} (±${calibration.pageSizePx})`,
     measured: {
       pages: pdf.pages,
       sizeError: Math.max(widthError, heightError),
@@ -219,14 +259,40 @@ const judgeWordsInPlace = (
   return verdict;
 };
 
+const withoutPadding = (raster: Uint8Array, padding: PagePadding) => {
+  const png = decodePng(raster);
+
+  if (padding === NO_PADDING) {
+    return png;
+  }
+
+  const x = Math.round(padding.left * DEVICE_SCALE_FACTOR);
+  const y = Math.round(padding.top * DEVICE_SCALE_FACTOR);
+
+  return cropPng(
+    png,
+    x,
+    y,
+    Math.max(
+      0,
+      png.width - x - Math.round(padding.right * DEVICE_SCALE_FACTOR)
+    ),
+    Math.max(
+      0,
+      png.height - y - Math.round(padding.bottom * DEVICE_SCALE_FACTOR)
+    )
+  );
+};
+
 const judgeGraphicsMatch = (
   screen: ScreenEvidence,
   pdf: PdfEvidence,
-  calibration: Calibration
+  calibration: Calibration,
+  padding: PagePadding
 ) => {
   const { overall, worstBand } = compareBanded(
     decodePng(screen.screenshot),
-    decodePng(pdf.raster),
+    withoutPadding(pdf.raster, padding),
     maskRects(
       screen.chars.map((c) => c.box),
       screen.ignoreRects,
@@ -246,19 +312,35 @@ const judgeGraphicsMatch = (
   return verdict;
 };
 
+const shiftWords = (words: readonly PdfWord[], padding: PagePadding) =>
+  words.map(({ text, box }) => {
+    const word: PdfWord = {
+      text,
+      box: [
+        box[0] - padding.left,
+        box[1] - padding.top,
+        box[2] - padding.left,
+        box[3] - padding.top,
+      ],
+    };
+
+    return word;
+  });
+
 export const judgePolicy = (
   { screen, pdf }: Evidence,
-  calibration: Calibration
+  calibration: Calibration,
+  padding: PagePadding = NO_PADDING
 ) => {
-  const matching = matchWords(screen.chars, pdf.words);
+  const matching = matchWords(screen.chars, shiftWords(pdf.words, padding));
 
   const clauses: ClauseVerdict[] = [
     judgeWellFormed(pdf),
     judgeTextSelectable(screen, pdf, matching),
     judgeLinksPreserved(screen, pdf),
-    judgeSinglePageFit(screen, pdf, calibration),
+    judgeSinglePageFit(screen, pdf, calibration, padding),
     judgeWordsInPlace(matching, calibration),
-    judgeGraphicsMatch(screen, pdf, calibration),
+    judgeGraphicsMatch(screen, pdf, calibration, padding),
   ];
 
   const verdict: PolicyVerdict = {

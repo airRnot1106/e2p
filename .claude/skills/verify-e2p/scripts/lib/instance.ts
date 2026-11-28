@@ -1,0 +1,163 @@
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+
+import { chromium } from "playwright-core";
+import type { BrowserContext, Worker } from "playwright-core";
+import { z } from "zod";
+
+export const REPO_ROOT = path.resolve(import.meta.dirname, "../../../../..");
+export const OUT_ROOT = path.join(REPO_ROOT, "test-results/verify-e2p");
+export const EVIDENCE_ROOT = path.join(OUT_ROOT, "evidence");
+export const STATE_FILE = path.join(OUT_ROOT, "instance.json");
+export const EXTENSION_DIR = path.join(REPO_ROOT, ".output/chrome-mv3-e2e");
+
+export const E2E_HOST_PERMISSIONS = [
+  "http://localhost/*",
+  "http://127.0.0.1/*",
+];
+
+const EXTENSION_ID_LENGTH = 32;
+const HEX_RADIX = 16;
+const LOWERCASE_A = 97;
+
+export const unpackedExtensionId = (dir: string) =>
+  createHash("sha256")
+    .update(dir)
+    .digest("hex")
+    .slice(0, EXTENSION_ID_LENGTH)
+    .split("")
+    .map((digit) =>
+      String.fromCodePoint(LOWERCASE_A + Number.parseInt(digit, HEX_RADIX))
+    )
+    .join("");
+
+export const BACKGROUND_URL = `chrome-extension://${unpackedExtensionId(EXTENSION_DIR)}/background.js`;
+const SERVICE_WORKER_TIMEOUT_MS = 10_000;
+
+const stateSchema = z.object({
+  profileDir: z.string(),
+  chromiumPid: z.number().int().positive(),
+  serverPid: z.number().int().positive(),
+  cdpPort: z.number().int().positive(),
+  headless: z.boolean(),
+  startedAt: z.string(),
+  backgroundSha256: z.string(),
+});
+
+export type InstanceState = z.infer<typeof stateSchema>;
+
+export const writeState = (state: InstanceState) => {
+  mkdirSync(OUT_ROOT, { recursive: true });
+  writeFileSync(STATE_FILE, `${JSON.stringify(state, null, 2)}\n`);
+};
+
+export const readState = () => {
+  if (!existsSync(STATE_FILE)) {
+    throw new Error(
+      `no instance: ${STATE_FILE} is missing, run scripts/launch.ts first`
+    );
+  }
+
+  return stateSchema.parse(JSON.parse(readFileSync(STATE_FILE, "utf-8")));
+};
+
+export const builtBackgroundSha256 = () =>
+  createHash("sha256")
+    .update(readFileSync(path.join(EXTENSION_DIR, "background.js")))
+    .digest("hex");
+
+export const isAlive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export const cdpEndpoint = (state: InstanceState) =>
+  `http://127.0.0.1:${state.cdpPort}`;
+
+export const connect = async (state: InstanceState) => {
+  const browser = await chromium.connectOverCDP(cdpEndpoint(state));
+  const [context] = browser.contexts();
+
+  if (!context) {
+    await browser.close();
+    throw new Error("the browser has no default context");
+  }
+
+  return { browser, context };
+};
+
+const wakeExtensionWorker = async (context: BrowserContext) => {
+  const page = await context.newPage();
+
+  try {
+    const cdp = await context.newCDPSession(page);
+
+    const started = context.waitForEvent("serviceworker", {
+      predicate: (w) => w.url() === BACKGROUND_URL,
+      timeout: SERVICE_WORKER_TIMEOUT_MS,
+    });
+
+    await cdp.send("ServiceWorker.enable");
+    await cdp.send("ServiceWorker.startWorker", {
+      scopeURL: new URL("/", BACKGROUND_URL).href,
+    });
+
+    return await started;
+  } finally {
+    await page.close();
+  }
+};
+
+// WARNING: Chrome stops an idle MV3 service worker after about 30 seconds, and a CDP connection does not see a stopped one
+export const extensionWorker = async (context: BrowserContext) => {
+  const running = context
+    .serviceWorkers()
+    .find((worker) => worker.url() === BACKGROUND_URL);
+
+  const worker: Worker = running ?? (await wakeExtensionWorker(context));
+
+  return worker;
+};
+
+const extensionFactsSchema = z.object({
+  manifest: z.object({ host_permissions: z.array(z.string()).optional() }),
+  hasStartHook: z.boolean(),
+});
+
+export const extensionFacts = async (worker: Worker) => {
+  const facts = extensionFactsSchema.parse(
+    await worker.evaluate(() => {
+      const manifest: unknown = chrome.runtime.getManifest();
+
+      return {
+        manifest,
+        hasStartHook: globalThis.e2pStartSession !== undefined,
+      };
+    })
+  );
+
+  const hostPermissions = facts.manifest.host_permissions ?? [];
+
+  return {
+    hostPermissions,
+    hasStartHook: facts.hasStartHook,
+    isE2eBuild:
+      facts.hasStartHook &&
+      JSON.stringify(hostPermissions) === JSON.stringify(E2E_HOST_PERMISSIONS),
+  };
+};
+
+export const evidenceDir = (journey: string) => {
+  const stamp = new Date().toISOString().replaceAll(/[:.]/gu, "-");
+  const dir = path.join(EVIDENCE_ROOT, `${stamp}-${journey}`);
+
+  mkdirSync(dir, { recursive: true });
+
+  return dir;
+};

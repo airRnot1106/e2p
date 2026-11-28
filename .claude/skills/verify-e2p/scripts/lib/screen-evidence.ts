@@ -1,6 +1,11 @@
-import type { BrowserContext, Frame, Locator, Page } from "@playwright/test";
+import type { BrowserContext, Frame, Locator, Page } from "playwright-core";
 
-import type { Box, CssRect, ScreenChar, ScreenEvidence } from "./evidence.ts";
+import type {
+  Box,
+  CssRect,
+  ScreenChar,
+  ScreenEvidence,
+} from "../../../../../test/oracle/evidence.ts";
 import { nextFrames, openTarget, TARGET_SELECTOR } from "./page.ts";
 
 declare global {
@@ -15,7 +20,6 @@ const recordShadowRoots = () => {
   const attach = Element.prototype.attachShadow;
 
   window.e2pShadowRoots = roots;
-  // oxlint-disable-next-line no-extend-native -- closed shadow roots are reachable only through the call that creates them
   Element.prototype.attachShadow = function attachShadow(
     this: Element,
     init: ShadowRootInit
@@ -26,29 +30,6 @@ const recordShadowRoots = () => {
 
     return root;
   };
-};
-
-declare const closedShadowRootsRecorded: unique symbol;
-
-export type ShadowRecordingContext = BrowserContext & {
-  readonly [closedShadowRootsRecorded]: true;
-};
-
-const shadowRecordingContexts = new WeakSet<BrowserContext>();
-
-const isShadowRecording = (
-  context: BrowserContext
-): context is ShadowRecordingContext => shadowRecordingContexts.has(context);
-
-export const recordClosedShadowRoots = async (context: BrowserContext) => {
-  await context.addInitScript(recordShadowRoots);
-  shadowRecordingContexts.add(context);
-
-  if (!isShadowRecording(context)) {
-    throw new Error("the context did not record closed shadow roots");
-  }
-
-  return context;
 };
 
 interface CollectArgs {
@@ -388,13 +369,15 @@ const takeEvidenceFromPage = async (
 };
 
 export const takeScreenEvidence = async (
-  context: ShadowRecordingContext,
+  context: BrowserContext,
   url: string,
   markSelector?: string
 ) => {
   const page = await context.newPage();
 
   try {
+    await page.addInitScript(recordShadowRoots);
+
     return await takeEvidenceFromPage(page, url, markSelector);
   } finally {
     await page.close();
