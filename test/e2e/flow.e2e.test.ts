@@ -221,11 +221,13 @@ test("picking a card heading and moving up once saves the card as a one-page PDF
 
   const size = await firstPageSize(readFileSync(file));
   expect(size.width).toBeCloseTo(
-    ((card?.width ?? 0) + 2 * CROP_PADDING_PX) * PT_PER_CSS_PX,
+    ((card?.width ?? 0) + CROP_PADDING_PX.left + CROP_PADDING_PX.right) *
+      PT_PER_CSS_PX,
     0
   );
   expect(size.height).toBeCloseTo(
-    ((card?.height ?? 0) + 2 * CROP_PADDING_PX) * PT_PER_CSS_PX,
+    ((card?.height ?? 0) + CROP_PADDING_PX.top + CROP_PADDING_PX.bottom) *
+      PT_PER_CSS_PX,
     0
   );
 

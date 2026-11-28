@@ -113,13 +113,17 @@ const placeAtPadding = (target: Isolatable, style: HTMLStyleElement) => {
 
   const top = target.getBoundingClientRect().top + scrollY;
 
-  if (top !== CROP_PADDING_PX) {
-    nudge("margin-top", CROP_PADDING_PX - top);
+  if (top !== CROP_PADDING_PX.top) {
+    nudge("margin-top", CROP_PADDING_PX.top - top);
   }
 
   const rect = target.getBoundingClientRect();
   const roomOnRight = innerWidth - (rect.right + scrollX);
-  const shift = Math.min(CROP_PADDING_PX - (rect.left + scrollX), roomOnRight);
+
+  const shift = Math.min(
+    CROP_PADDING_PX.left - (rect.left + scrollX),
+    roomOnRight
+  );
 
   if (shift > 0) {
     nudge("margin-left", shift);
@@ -127,15 +131,20 @@ const placeAtPadding = (target: Isolatable, style: HTMLStyleElement) => {
 };
 
 const paddedCrop = (rect: DOMRect) => {
-  const left = Math.max(0, rect.left + scrollX - CROP_PADDING_PX);
-  const right = Math.min(innerWidth, rect.right + scrollX + CROP_PADDING_PX);
-  const top = rect.top + scrollY - CROP_PADDING_PX;
+  const left = Math.max(0, rect.left + scrollX - CROP_PADDING_PX.left);
+
+  const right = Math.min(
+    innerWidth,
+    rect.right + scrollX + CROP_PADDING_PX.right
+  );
+
+  const top = rect.top + scrollY - CROP_PADDING_PX.top;
 
   return {
     x: left,
     y: top,
     width: right - left,
-    height: rect.height + 2 * CROP_PADDING_PX,
+    height: rect.height + CROP_PADDING_PX.top + CROP_PADDING_PX.bottom,
   };
 };
 
