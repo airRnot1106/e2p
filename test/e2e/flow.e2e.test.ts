@@ -152,6 +152,30 @@ const extractText = (file: string) =>
     ""
   );
 
+const WORD_LEFT_EDGE = /xMin="(?<xMin>[\d.]+)"/gu;
+const WORD_RIGHT_EDGE = /xMax="(?<xMax>[\d.]+)"/gu;
+const PAGE_WIDTH = /<page width="(?<width>[\d.]+)"/u;
+
+const wordEdges = (file: string) => {
+  const html = execFileSync("pdftotext", ["-bbox", "-cropbox", file, "-"], {
+    encoding: "utf-8",
+  });
+
+  const lefts = [...html.matchAll(WORD_LEFT_EDGE)].map((match) =>
+    Number(match.groups?.xMin)
+  );
+
+  const rights = [...html.matchAll(WORD_RIGHT_EDGE)].map((match) =>
+    Number(match.groups?.xMax)
+  );
+
+  return {
+    pageWidth: Number(PAGE_WIDTH.exec(html)?.groups?.width),
+    wordLeft: Math.min(...lefts),
+    wordRight: Math.max(...rights),
+  };
+};
+
 test("picking a card heading and moving up once saves the card as a one-page PDF", async ({
   context,
   serviceWorker,
@@ -305,6 +329,39 @@ test("saving an element inside a scrolled container leaves the container's scrol
   const result = await session;
   expect(result.kind).toBe("saved");
   expect(await mainScroll()).toStrictEqual(scrollBefore);
+});
+
+test("saving an element as wide as the viewport keeps its right edge in the PDF", async ({
+  context,
+  serviceWorker,
+}) => {
+  const page = await context.newPage();
+  const url = await openFixture(page, "full-bleed.html");
+  const header = page.locator("header");
+  const box = await header.boundingBox();
+
+  const session = startSession(serviceWorker, url);
+  await waitForPickerOverlay(page);
+
+  await header.hover({ position: { x: 4, y: 4 } });
+  await header.click({ position: { x: 4, y: 4 } });
+
+  const result = await session;
+  expect(result.kind).toBe("saved");
+
+  if (result.kind !== "saved") {
+    return;
+  }
+
+  const file = await savedFilePath(serviceWorker, result.downloadId);
+  expect(extractText(file)).toContain("右端のテキスト");
+
+  const size = await firstPageSize(readFileSync(file));
+  expect(size.width).toBeCloseTo((box?.width ?? 0) * PT_PER_CSS_PX, 0);
+
+  const { pageWidth, wordLeft, wordRight } = wordEdges(file);
+  expect(wordLeft).toBeCloseTo(0, 0);
+  expect(wordRight).toBeLessThanOrEqual(pageWidth);
 });
 
 test("picking a path inside an inline SVG icon saves the icon as a one-page PDF", async ({

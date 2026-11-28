@@ -117,10 +117,12 @@ const placeAtPadding = (target: Isolatable, style: HTMLStyleElement) => {
     nudge("margin-top", CROP_PADDING_PX - top);
   }
 
-  const left = target.getBoundingClientRect().left + scrollX;
+  const rect = target.getBoundingClientRect();
+  const roomOnRight = innerWidth - (rect.right + scrollX);
+  const shift = Math.min(CROP_PADDING_PX - (rect.left + scrollX), roomOnRight);
 
-  if (left < CROP_PADDING_PX) {
-    nudge("margin-left", CROP_PADDING_PX - left);
+  if (shift > 0) {
+    nudge("margin-left", shift);
   }
 };
 
