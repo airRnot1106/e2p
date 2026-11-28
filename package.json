@@ -7,15 +7,23 @@
     "dev": "wxt",
     "build": "wxt build",
     "build:e2e": "E2P_E2E=1 wxt build",
-    "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "pnpm build:e2e && playwright test"
+    "test:e2e": "pnpm build:e2e && playwright test",
+    "check": "ultracite check",
+    "fix": "ultracite fix",
+    "prepare": "lefthook install"
   },
   "devDependencies": {
+    "@interfere/landmines": "^0.1.1",
     "@playwright/test": "1.65.0",
     "@types/chrome": "0.3.7",
     "@types/node": "24.19.2",
+    "lefthook": "^2.2.2",
+    "oxfmt": "^0.79.0",
+    "oxlint": "^1.94.0",
+    "oxlint-tsgolint": "^7.0.2007",
     "typescript": "7.0.2",
+    "ultracite": "8.3.1",
     "vitest": "5.1.1",
     "wxt": "0.21.5"
   }

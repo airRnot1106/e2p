@@ -1,2 +1,8 @@
 allowBuilds:
-  esbuild: true
+  esbuild: false
+  lefthook: false
+minimumReleaseAge: 10080
+trustPolicy: no-downgrade
+trustPolicyIgnoreAfter: 43200
+blockExoticSubdeps: true
+strictDepBuilds: true
