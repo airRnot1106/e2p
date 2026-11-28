@@ -311,7 +311,7 @@ describe("the oracle", () => {
   });
 
   describe(extensionPagePadding, () => {
-    it("pads 16 px at the top and 8 px on the other sides when the viewport has room", () => {
+    it("pads 16 px at the top and 8 px on the other sides when the viewport is at least 16 px wider than the target", () => {
       expect(extensionPagePadding(400, 1280)).toStrictEqual({
         top: 16,
         right: 8,
@@ -320,7 +320,7 @@ describe("the oracle", () => {
       });
     });
 
-    it("gives the left side the room first and the right side what is left", () => {
+    it("pads the left side up to 8 px from the room beside the target and the right side with what is left", () => {
       expect(extensionPagePadding(1268, 1280)).toMatchObject({
         left: 8,
         right: 4,

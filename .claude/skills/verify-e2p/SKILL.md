@@ -25,7 +25,7 @@ It does four things, then exits and leaves the instance running.
 
 Ready means the last line starts with `READY`, for example `READY cdp=http://127.0.0.1:55788 worker=chrome-extension://aohlgghmincjpnbfagemcmemcpeoeijd/background.js fixtures=http://localhost:8001/ state=…/test-results/verify-e2p/instance.json`. The pids, ports, profile path, and the hash of the loaded `background.js` go to `test-results/verify-e2p/instance.json`. Launch refuses to start while an instance recorded there is still alive.
 
-First run on a machine: if launch says Chromium is not installed, run `pnpm exec playwright-core install chromium` and launch again.
+First run on a machine: launch checks for Chromium before it builds or starts anything. If it says Chromium is not installed, run `pnpm exec playwright-core install chromium` and launch again. When a later step fails, launch stops the processes it already started and deletes the profile and `instance.json` before it exits, so the next launch can start at once.
 
 Isolation: the fixture ports 8001 and 8002 are fixed, so only one instance can run per machine. Never drive an instance this run did not launch; run doctor first if `instance.json` already exists.
 

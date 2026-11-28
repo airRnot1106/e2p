@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   openSync,
   readFileSync,
+  rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -24,7 +25,9 @@ import {
   OUT_ROOT,
   readState,
   REPO_ROOT,
+  sleep,
   STATE_FILE,
+  stopProcessGroup,
   writeState,
 } from "./lib/instance.ts";
 import type { InstanceState } from "./lib/instance.ts";
@@ -40,13 +43,6 @@ const { values } = parseArgs({
     "skip-build": { type: "boolean", default: false },
   },
 });
-
-const sleep = async (ms: number) => {
-  const { promise, resolve } = Promise.withResolvers<undefined>();
-
-  setTimeout(resolve, ms);
-  await promise;
-};
 
 const waitFor = async (
   what: string,
@@ -91,7 +87,27 @@ const refuseSecondInstance = () => {
   }
 };
 
+interface StartedProcess {
+  readonly name: string;
+  readonly pid: number;
+}
+
+const started: StartedProcess[] = [];
+
+const installedChromium = () => {
+  const executable = chromium.executablePath();
+
+  if (!existsSync(executable)) {
+    throw new Error(
+      `Chromium for playwright-core is not installed at ${executable}; run \`pnpm exec playwright-core install chromium\``
+    );
+  }
+
+  return executable;
+};
+
 const spawnDetached = (
+  name: string,
   command: string,
   args: readonly string[],
   log: string
@@ -110,11 +126,14 @@ const spawnDetached = (
     throw new Error(`could not start ${command}`);
   }
 
+  started.push({ name, pid: child.pid });
+
   return child.pid;
 };
 
 const startFixtureServer = async () => {
   const pid = spawnDetached(
+    "fixture server",
     process.execPath,
     [path.join(import.meta.dirname, "serve.ts")],
     path.join(OUT_ROOT, "fixture-server.log")
@@ -136,16 +155,9 @@ const startFixtureServer = async () => {
   return pid;
 };
 
-const startChromium = async (profileDir: string) => {
-  const executable = chromium.executablePath();
-
-  if (!existsSync(executable)) {
-    throw new Error(
-      `Chromium for playwright-core is not installed at ${executable}; run \`pnpm exec playwright-core install chromium\``
-    );
-  }
-
+const startChromium = async (executable: string, profileDir: string) => {
   const pid = spawnDetached(
+    "Chromium",
     executable,
     [
       `--user-data-dir=${profileDir}`,
@@ -200,7 +212,45 @@ const checkExtension = async (state: InstanceState) => {
   }
 };
 
+const stopStarted = async (profileDir: string) => {
+  await Promise.all(
+    started.map(async ({ name, pid }) => {
+      await stopProcessGroup(name, pid);
+    })
+  );
+
+  rmSync(profileDir, { recursive: true, force: true });
+  rmSync(STATE_FILE, { force: true });
+};
+
+const launch = async (chromiumExecutable: string, profileDir: string) => {
+  const serverPid = await startFixtureServer();
+
+  const { pid: chromiumPid, cdpPort } = await startChromium(
+    chromiumExecutable,
+    profileDir
+  );
+
+  const state: InstanceState = {
+    profileDir,
+    chromiumPid,
+    serverPid,
+    cdpPort,
+    headless: !values.headed,
+    startedAt: new Date().toISOString(),
+    backgroundSha256: builtBackgroundSha256(),
+  };
+
+  writeState(state);
+
+  const workerUrl = await checkExtension(state);
+
+  return { cdpPort, workerUrl };
+};
+
 refuseSecondInstance();
+
+const chromiumExecutable = installedChromium();
 
 mkdirSync(OUT_ROOT, { recursive: true });
 
@@ -209,23 +259,14 @@ if (!values["skip-build"]) {
 }
 
 const profileDir = mkdtempSync(path.join(tmpdir(), "verify-e2p-profile-"));
-const serverPid = await startFixtureServer();
-const { pid: chromiumPid, cdpPort } = await startChromium(profileDir);
 
-const state: InstanceState = {
-  profileDir,
-  chromiumPid,
-  serverPid,
-  cdpPort,
-  headless: !values.headed,
-  startedAt: new Date().toISOString(),
-  backgroundSha256: builtBackgroundSha256(),
-};
+try {
+  const { cdpPort, workerUrl } = await launch(chromiumExecutable, profileDir);
 
-writeState(state);
-
-const workerUrl = await checkExtension(state);
-
-console.log(
-  `READY cdp=http://127.0.0.1:${cdpPort} worker=${workerUrl} fixtures=${fixtureUrl("")} state=${STATE_FILE}`
-);
+  console.log(
+    `READY cdp=http://127.0.0.1:${cdpPort} worker=${workerUrl} fixtures=${fixtureUrl("")} state=${STATE_FILE}`
+  );
+} catch (error) {
+  await stopStarted(profileDir);
+  throw error;
+}

@@ -77,6 +77,51 @@ export const isAlive = (pid: number) => {
   }
 };
 
+const STOP_TIMEOUT_MS = 5000;
+const STOP_POLL_MS = 100;
+
+export const sleep = async (ms: number) => {
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+
+  setTimeout(resolve, ms);
+  await promise;
+};
+
+const waitForExit = async (
+  pid: number,
+  deadline = Date.now() + STOP_TIMEOUT_MS
+) => {
+  if (!isAlive(pid) || Date.now() > deadline) {
+    return !isAlive(pid);
+  }
+
+  await sleep(STOP_POLL_MS);
+
+  return await waitForExit(pid, deadline);
+};
+
+const signalGroup = (pid: number, signal: NodeJS.Signals) => {
+  if (isAlive(pid)) {
+    process.kill(-pid, signal);
+  }
+};
+
+export const stopProcessGroup = async (name: string, pid: number) => {
+  if (!isAlive(pid)) {
+    console.log(`${name} (pid ${pid}) was not running`);
+
+    return;
+  }
+
+  signalGroup(pid, "SIGTERM");
+
+  if (!(await waitForExit(pid))) {
+    signalGroup(pid, "SIGKILL");
+  }
+
+  console.log(`stopped ${name} (pid ${pid} and its process group)`);
+};
+
 export const cdpEndpoint = (state: InstanceState) =>
   `http://127.0.0.1:${state.cdpPort}`;
 
