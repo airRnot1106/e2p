@@ -11,6 +11,7 @@ import { type Check, formatCheck } from "./judge.ts";
 import { KNOWN_MISSES, type Mutation, mutationsFor } from "./mutations.ts";
 import { launchBrowser, newContext } from "./page.ts";
 import { assertToolsAvailable } from "./tools.ts";
+import { currentEnv, envMismatches, readReferenceEnv } from "./env.ts";
 
 const OUT_DIR = path.resolve("test-results/oracle");
 
@@ -24,6 +25,12 @@ beforeAll(async () => {
   mkdirSync(OUT_DIR, { recursive: true });
   server = await startFixtureServer();
   browser = await launchBrowser();
+  const reference = readReferenceEnv();
+  if (!reference) throw new Error("missing test/fixtures/reference-env.json; run `pnpm refs:update`");
+  const mismatches = envMismatches(reference, currentEnv(browser));
+  if (mismatches.length) {
+    throw new Error(`the golden files do not apply to this environment:\n${mismatches.join("\n")}\nrun \`pnpm refs:update\` here and review its summary`);
+  }
   context = await newContext(browser);
   pool = createJudgePool();
 });

@@ -4,6 +4,7 @@ import path from "node:path";
 import { PDFDocument, PDFString, StandardFonts } from "pdf-lib";
 import { PNG } from "pngjs";
 import { afterAll, describe, expect, test } from "vitest";
+import { envMismatches } from "./env.ts";
 import { parseExpect, parseFuzzy } from "./fixture.ts";
 import type { Expected } from "./golden.ts";
 import {
@@ -234,5 +235,20 @@ describe("judge", () => {
       ["qpdf", true],
     ]);
     expect(verdict.pass).toBe(false);
+  });
+});
+
+describe("envMismatches", () => {
+  const reference = { os: "macOS 26.5.2 (arm64)", chromium: "158.0.8127.18", playwright: "1.65.0" };
+
+  test("reports nothing when the run matches the environment the references were taken in", () => {
+    expect(envMismatches(reference, { ...reference })).toEqual([]);
+  });
+
+  test("names each field that differs from the reference environment", () => {
+    const mismatches = envMismatches(reference, { ...reference, os: "Linux 6.8.0 (x64)", chromium: "159.0.1.2" });
+    expect(mismatches).toHaveLength(2);
+    expect(mismatches.join("\n")).toMatch(/os: .*macOS 26\.5\.2.*Linux 6\.8\.0/);
+    expect(mismatches.join("\n")).toMatch(/chromium: .*158\.0\.8127\.18.*159\.0\.1\.2/);
   });
 });

@@ -1,7 +1,4 @@
-import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import { PNG } from "pngjs";
 import { startFixtureServer } from "../test/fixture-server.ts";
 import { listFixtures } from "../test/oracle/fixture.ts";
@@ -9,13 +6,7 @@ import { type TargetPixelRect, type Expected, expectedJsonPath, REFERENCE_ENV_PA
 import { launchBrowser, newContext } from "../test/oracle/page.ts";
 import { takeReference } from "../test/oracle/reference.ts";
 import { compareBanded } from "../test/oracle/visual.ts";
-
-function osVersion(): string {
-  if (process.platform === "darwin") {
-    return `macOS ${execFileSync("sw_vers", ["-productVersion"], { encoding: "utf8" }).trim()} (${os.arch()})`;
-  }
-  return `${os.type()} ${os.release()} (${os.arch()})`;
-}
+import { currentEnv, envMismatches, readReferenceEnv } from "../test/oracle/env.ts";
 
 function summarizeExpected(before: Expected | undefined, after: Expected): string[] {
   if (!before) return ["expected.json: new"];
@@ -86,12 +77,9 @@ try {
     for (const l of lines) console.log(`  ${l}`);
   }
 
-  const playwrightVersion = (
-    JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../node_modules/@playwright/test/package.json"), "utf8")) as { version: string }
-  ).version;
-  const env = { os: osVersion(), chromium: browser.version(), playwright: playwrightVersion };
-  const before = existsSync(REFERENCE_ENV_PATH) ? (JSON.parse(readFileSync(REFERENCE_ENV_PATH, "utf8")) as Record<string, string>) : undefined;
-  const envChanged = !before || Object.entries(env).some(([k, v]) => before[k] !== v);
+  const env = currentEnv(browser);
+  const before = readReferenceEnv();
+  const envChanged = !before || envMismatches(before, env).length > 0;
   if (envChanged || anyChange) {
     writeFileSync(REFERENCE_ENV_PATH, `${JSON.stringify({ ...env, date: new Date().toISOString().slice(0, 10) }, null, 2)}\n`);
     console.log(`reference-env.json: ${JSON.stringify(env)}`);
