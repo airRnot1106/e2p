@@ -3,5 +3,4 @@ node_modules/
 .wxt/
 test-results/
 playwright-report/
-# Throwaway spike prototype referenced by docs/spike-report.md
 prototype/
