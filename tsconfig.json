@@ -3,6 +3,7 @@
   "include": [
     ".wxt/wxt.d.ts",
     "entrypoints",
+    "lib",
     "manifest.ts",
     "wxt.config.ts",
     "vitest.config.ts",
