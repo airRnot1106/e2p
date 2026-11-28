@@ -1,0 +1,9 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>shadow</title>
+<style>body{font-family:-apple-system,"Hiragino Sans",sans-serif;margin:0;padding:24px;background:#fff;color:#222}.chrome{background:#eee;padding:12px;margin-bottom:16px}</style>
+<div data-e2p-target data-e2p-must="OPEN SHADOW|CLOSED SHADOW" style="width:500px"><p>light DOM のテキスト</p><div style="position:absolute;opacity:0"><span>TRANSPARENT WRAPPER</span></div><x-open></x-open><x-closed></x-closed></div>
+<script>
+customElements.define('x-open',class extends HTMLElement{constructor(){super();this.attachShadow({mode:'open'}).innerHTML='<style>p{color:#06c;border:2px solid #06c;padding:8px}</style><p>OPEN SHADOW テキスト</p>'}});
+customElements.define('x-closed',class extends HTMLElement{constructor(){super();this.attachShadow({mode:'closed'}).innerHTML='<style>p{color:#c06;border:2px solid #c06;padding:8px}</style><p>CLOSED SHADOW テキスト</p>'}});
+</script>

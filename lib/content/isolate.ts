@@ -47,7 +47,7 @@ const isolationCss = (width: string) => `@media screen {
   [${HIDE}] { display: none !important }
   html { height: auto !important }
   html, body, [${ANCESTOR}] { margin: 0 !important; padding: 0 !important; border: 0 !important; min-height: 0 !important; height: auto !important; position: static !important; transform: none !important }
-  [${TARGET}] { margin: 0 !important; width: ${width} !important; max-width: none !important; min-width: 0 !important }
+  [${TARGET}] { margin: 0 !important; width: ${width} !important; max-width: none !important; min-width: 0 !important; translate: none !important }
 }`;
 
 const nextFrame = async () => {
@@ -118,14 +118,17 @@ const placeAtPadding = (target: Isolatable, style: HTMLStyleElement) => {
   }
 
   const rect = target.getBoundingClientRect();
-  const roomOnRight = innerWidth - (rect.right + scrollX);
+  const room = Math.max(0, innerWidth - rect.width);
+  const shift = Math.min(CROP_PADDING_PX.left, room) - (rect.left + scrollX);
 
-  const shift = Math.min(
-    CROP_PADDING_PX.left - (rect.left + scrollX),
-    roomOnRight
-  );
+  if (shift === 0) {
+    return;
+  }
 
-  if (shift > 0) {
+  nudge("translate", shift);
+
+  // WARNING: translate does not move a non-replaced inline box, so such a target moves by its margin instead
+  if (target.getBoundingClientRect().left === rect.left) {
     nudge("margin-left", shift);
   }
 };

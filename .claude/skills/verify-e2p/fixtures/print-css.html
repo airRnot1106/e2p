@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>print-css</title>
+<style>body{font-family:-apple-system,"Hiragino Sans",sans-serif;margin:0;padding:24px;background:#fff;color:#222}.chrome{background:#eee;padding:12px;margin-bottom:16px}</style>
+<style>@media print{a[href]::after{content:" (" attr(href) ")"}.screen-only{display:none}article{font-family:serif}}</style>
+<div class="chrome">サイトのナビ（対象外）</div>
+<article data-e2p-target data-e2p-must="SCREEN ONLY" style="width:640px;border:1px solid #ccc;padding:16px">
+<h2>印刷用スタイルシートを持つ記事</h2>
+<p>参考資料は <a href="https://example.com/ref/1">資料 1</a> と <a href="https://example.com/ref/2">資料 2</a> にある。</p>
+<p class="screen-only">画面でだけ表示される注記 SCREEN ONLY</p>
+<p>最後の段落 LAST PARAGRAPH</p>
+</article>
