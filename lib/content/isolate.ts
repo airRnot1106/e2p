@@ -5,10 +5,13 @@ const ANCESTOR = "data-e2p-ancestor";
 const TARGET = "data-e2p-isolated";
 const FRAME_TIMEOUT_MS = 100;
 
+type Isolatable = HTMLElement | SVGSVGElement;
+
 interface Applied {
   readonly style: HTMLStyleElement;
-  readonly target: HTMLElement;
+  readonly target: Isolatable;
   readonly targetStyle: string | null;
+  readonly scroll: { readonly left: number; readonly top: number };
 }
 
 let applied: Applied | undefined;
@@ -33,7 +36,7 @@ const nextFrame = async () => {
   await promise;
 };
 
-const mark = (target: HTMLElement) => {
+const mark = (target: Isolatable) => {
   target.toggleAttribute(TARGET, true);
 
   for (
@@ -72,11 +75,12 @@ export const restore = () => {
     applied.target.setAttribute("style", applied.targetStyle);
   }
 
+  scrollTo({ ...applied.scroll, behavior: "instant" });
   applied = undefined;
 };
 
 // WARNING: a first child's top margin collapses through the target and pushes its border box below the origin
-const alignTop = (target: HTMLElement) => {
+const alignTop = (target: Isolatable) => {
   const top = target.getBoundingClientRect().top + scrollY;
 
   if (top) {
@@ -84,12 +88,16 @@ const alignTop = (target: HTMLElement) => {
   }
 };
 
+const isIsolatable = (element: Element | null): element is Isolatable =>
+  (element instanceof HTMLElement || element instanceof SVGSVGElement) &&
+  !element.parentElement?.closest("svg");
+
 export const isolate = async (selector: CssSelector) => {
   restore();
 
   const target = document.querySelector(selector);
 
-  if (!(target instanceof HTMLElement)) {
+  if (!isIsolatable(target)) {
     return { type: "target-gone", selector } satisfies ToServiceWorker;
   }
 
@@ -97,7 +105,12 @@ export const isolate = async (selector: CssSelector) => {
   const style = document.createElement("style");
   style.textContent = isolationCss(width);
 
-  applied = { style, target, targetStyle: target.getAttribute("style") };
+  applied = {
+    style,
+    target,
+    targetStyle: target.getAttribute("style"),
+    scroll: { left: scrollX, top: scrollY },
+  };
   mark(target);
   (document.head ?? document.documentElement).append(style);
 

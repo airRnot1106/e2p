@@ -226,3 +226,70 @@ test("Esc cancels the picker without a download and leaves the page as it was", 
     domBefore
   );
 });
+
+test("saving an element below the fold leaves the page and its scroll position as they were", async ({
+  context,
+  serviceWorker,
+}) => {
+  const page = await context.newPage();
+  const url = await openFixture(page, "scrolled.html");
+  const card = page.getByText("下のカード", { exact: true });
+  await card.scrollIntoViewIfNeeded();
+
+  const domBefore = await page.evaluate(
+    () => document.documentElement.outerHTML
+  );
+
+  const scrollBefore = await page.evaluate(() => ({ x: scrollX, y: scrollY }));
+  expect(scrollBefore.y).toBeGreaterThan(0);
+
+  const session = startSession(serviceWorker, url);
+  await waitForPickerOverlay(page);
+
+  await card.hover();
+  await page.keyboard.press("ArrowUp");
+  await card.click();
+
+  const result = await session;
+  expect(result.kind).toBe("saved");
+
+  if (result.kind !== "saved") {
+    return;
+  }
+
+  const file = await savedFilePath(serviceWorker, result.downloadId);
+  expect(pageCount(file)).toBe(1);
+  expect(extractText(file)).toContain("下のカード");
+
+  expect(await page.evaluate(() => ({ x: scrollX, y: scrollY }))).toStrictEqual(
+    scrollBefore
+  );
+  expect(await page.evaluate(() => document.documentElement.outerHTML)).toBe(
+    domBefore
+  );
+});
+
+test("picking a path inside an inline SVG icon saves the icon as a one-page PDF", async ({
+  context,
+  serviceWorker,
+}) => {
+  const page = await context.newPage();
+  const url = await openFixture(page, "svg-icon.html");
+  const session = startSession(serviceWorker, url);
+  await waitForPickerOverlay(page);
+
+  const icon = page.locator("svg path");
+  await icon.hover();
+  await icon.click();
+
+  const result = await session;
+  expect(result.kind).toBe("saved");
+
+  if (result.kind !== "saved") {
+    return;
+  }
+
+  const file = await savedFilePath(serviceWorker, result.downloadId);
+  expect(pageCount(file)).toBe(1);
+  expect(extractText(file)).not.toContain("アイコン付きカード");
+});

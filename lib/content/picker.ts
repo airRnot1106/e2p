@@ -22,6 +22,22 @@ export type PickOutcome =
 
 let cancelActive: (() => void) | undefined;
 
+const outermost = (element: Element) => {
+  let found = element;
+
+  for (
+    let current: Element | null = element;
+    current;
+    current = current.parentElement
+  ) {
+    if (current instanceof SVGSVGElement) {
+      found = current;
+    }
+  }
+
+  return found;
+};
+
 const block = (event: Event) => {
   event.preventDefault();
   event.stopImmediatePropagation();
@@ -111,7 +127,7 @@ export const pick = async () => {
 
     hovered = target;
     descended.length = 0;
-    select(target);
+    select(outermost(target));
   };
 
   const moveUp = () => {
@@ -126,8 +142,8 @@ export const pick = async () => {
   const moveDown = () => {
     const child = descended.pop() ?? selected?.firstElementChild ?? undefined;
 
-    if (child) {
-      select(child);
+    if (child && outermost(child) !== selected) {
+      select(outermost(child));
     }
   };
 
@@ -135,7 +151,8 @@ export const pick = async () => {
     block(event);
 
     const element =
-      selected ?? (event.target instanceof Element ? event.target : undefined);
+      selected ??
+      (event.target instanceof Element ? outermost(event.target) : undefined);
 
     if (element) {
       finish({ kind: "picked", element });
