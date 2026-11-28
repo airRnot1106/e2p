@@ -1,0 +1,228 @@
+import { execFileSync } from "node:child_process";
+import { once } from "node:events";
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { Server } from "node:http";
+import path from "node:path";
+
+import type { Page, Worker } from "@playwright/test";
+import {
+  PDFDict,
+  PDFDocument,
+  PDFHexString,
+  PDFName,
+  PDFString,
+} from "pdf-lib";
+import { z } from "zod";
+
+import { expect, test } from "./extension.fixture";
+
+const fixturesDir = path.resolve("test/e2e/fixtures");
+
+const listeningAddressSchema = z.object({ port: z.number() });
+
+let server: Server;
+let origin: string;
+
+test.beforeAll(async () => {
+  server = createServer((request, response) => {
+    const name = path.basename(
+      new URL(request.url ?? "/", "http://fixtures.invalid").pathname
+    );
+
+    let body: Buffer;
+
+    try {
+      body = readFileSync(path.join(fixturesDir, name));
+    } catch {
+      response.writeHead(404).end();
+
+      return;
+    }
+
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    response.end(body);
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+
+  const { port } = listeningAddressSchema.parse(server.address());
+  origin = `http://127.0.0.1:${port}`;
+});
+
+test.afterAll(async () => {
+  server.close();
+  await once(server, "close");
+});
+
+const openFixture = async (page: Page, name: string) => {
+  const url = `${origin}/${name}`;
+  await page.goto(url);
+  await page.bringToFront();
+
+  return url;
+};
+
+const startSession = async (serviceWorker: Worker, url: string) =>
+  await serviceWorker.evaluate(async (tabUrl) => {
+    const [tab] = await chrome.tabs.query({ url: tabUrl });
+
+    if (tab?.id === undefined || !globalThis.e2pStartSession) {
+      throw new Error(
+        `no tab has ${tabUrl}, or the service worker exposes no e2pStartSession`
+      );
+    }
+
+    return await globalThis.e2pStartSession(tab.id);
+  }, url);
+
+const waitForPickerOverlay = async (page: Page) =>
+  await page.waitForFunction(
+    () => document.querySelector("e2p-picker") !== null
+  );
+
+const downloadState = async (serviceWorker: Worker, downloadId: number) =>
+  await serviceWorker.evaluate(async (id) => {
+    const [item] = await chrome.downloads.search({ id });
+
+    return item?.state;
+  }, downloadId);
+
+const savedFilePath = async (serviceWorker: Worker, downloadId: number) => {
+  await expect
+    .poll(async () => await downloadState(serviceWorker, downloadId))
+    .toBe("complete");
+
+  return await serviceWorker.evaluate(async (id) => {
+    const [item] = await chrome.downloads.search({ id });
+
+    return item?.filename ?? "";
+  }, downloadId);
+};
+
+const downloadCount = async (serviceWorker: Worker) =>
+  await serviceWorker.evaluate(async () => {
+    const items = await chrome.downloads.search({});
+
+    return items.length;
+  });
+
+const linkUris = async (pdf: Uint8Array) => {
+  const doc = await PDFDocument.load(pdf);
+  const uris: string[] = [];
+
+  for (const page of doc.getPages()) {
+    for (const ref of page.node.Annots()?.asArray() ?? []) {
+      const annotation = doc.context.lookup(ref, PDFDict);
+      const action = annotation.lookupMaybe(PDFName.of("A"), PDFDict);
+
+      const uri = action?.lookupMaybe(
+        PDFName.of("URI"),
+        PDFString,
+        PDFHexString
+      );
+
+      if (uri) {
+        uris.push(uri.decodeText());
+      }
+    }
+  }
+
+  return uris;
+};
+
+const PT_PER_CSS_PX = 0.75;
+
+const firstPageSize = async (pdf: Uint8Array) => {
+  const doc = await PDFDocument.load(pdf);
+
+  return doc.getPage(0).getSize();
+};
+
+const pageCount = (file: string) => {
+  const info = execFileSync("pdfinfo", [file], { encoding: "utf-8" });
+
+  return Number(/^Pages:\s+(?<pages>\d+)$/mu.exec(info)?.groups?.pages);
+};
+
+const extractText = (file: string) =>
+  execFileSync("pdftotext", [file, "-"], { encoding: "utf-8" }).replaceAll(
+    /\s+/gu,
+    ""
+  );
+
+test("picking a card heading and moving up once saves the card as a one-page PDF", async ({
+  context,
+  serviceWorker,
+}) => {
+  const page = await context.newPage();
+  const url = await openFixture(page, "grid-flex.html");
+
+  const domBefore = await page.evaluate(
+    () => document.documentElement.outerHTML
+  );
+
+  const card = await page.locator("section > div").first().boundingBox();
+  const session = startSession(serviceWorker, url);
+  await waitForPickerOverlay(page);
+
+  const heading = page.getByText("カード 1", { exact: true });
+  await heading.hover();
+  await page.keyboard.press("ArrowUp");
+  await heading.click();
+
+  const result = await session;
+  expect(result.kind).toBe("saved");
+
+  if (result.kind !== "saved") {
+    return;
+  }
+
+  const file = await savedFilePath(serviceWorker, result.downloadId);
+
+  expect(readFileSync(file).subarray(0, 5).toString("latin1")).toBe("%PDF-");
+  expect(pageCount(file)).toBe(1);
+
+  const text = extractText(file);
+  expect(text).toContain("カード1");
+  expect(text).toContain("flex子要素");
+  expect(text).toContain("リンク1");
+  expect(text).not.toContain("カード2");
+  expect(text).not.toContain("ヘッダー");
+
+  expect(await linkUris(readFileSync(file))).toStrictEqual([
+    "https://example.com/card/1",
+  ]);
+
+  const size = await firstPageSize(readFileSync(file));
+  expect(size.width).toBeCloseTo((card?.width ?? 0) * PT_PER_CSS_PX, 0);
+  expect(size.height).toBeCloseTo((card?.height ?? 0) * PT_PER_CSS_PX, 0);
+
+  expect(await page.evaluate(() => document.documentElement.outerHTML)).toBe(
+    domBefore
+  );
+});
+
+test("Esc cancels the picker without a download and leaves the page as it was", async ({
+  context,
+  serviceWorker,
+}) => {
+  const page = await context.newPage();
+  const url = await openFixture(page, "grid-flex.html");
+
+  const domBefore = await page.evaluate(
+    () => document.documentElement.outerHTML
+  );
+
+  const session = startSession(serviceWorker, url);
+  await waitForPickerOverlay(page);
+
+  await page.getByText("カード 2", { exact: true }).hover();
+  await page.keyboard.press("Escape");
+
+  expect(await session).toStrictEqual({ kind: "cancelled" });
+  expect(await downloadCount(serviceWorker)).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.outerHTML)).toBe(
+    domBefore
+  );
+});

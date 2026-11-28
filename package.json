@@ -13,6 +13,10 @@
     "fix": "ultracite fix",
     "prepare": "lefthook install"
   },
+  "dependencies": {
+    "pdf-lib": "1.17.1",
+    "zod": "4.6.7"
+  },
   "devDependencies": {
     "@interfere/landmines": "^0.1.1",
     "@playwright/test": "1.65.0",
