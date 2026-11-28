@@ -9,6 +9,8 @@ import type {
 } from "../types";
 import { fileNameFor } from "./file-name";
 import { printElement } from "./printer";
+import { nextPhase } from "./session-phase";
+import type { SessionEvent, SessionPhase } from "./session-phase";
 
 const CONTENT_SCRIPT_FILE = "/content-scripts/content.js";
 
@@ -30,7 +32,19 @@ export type SessionResult =
   | { readonly kind: "busy" }
   | { readonly kind: "error"; readonly error: CaptureError };
 
-const activeTabs = new Set<TabId>();
+const phases = new Map<TabId, SessionPhase>();
+
+const advance = (tabId: TabId, event: SessionEvent) => {
+  const { phase, effect } = nextPhase(phases.get(tabId), event);
+
+  if (phase === undefined) {
+    phases.delete(tabId);
+  } else {
+    phases.set(tabId, phase);
+  }
+
+  return effect;
+};
 
 const send = async (tabId: TabId, message: ToContentScript) => {
   const raw: unknown = await browser.tabs.sendMessage(tabId, message);
@@ -48,6 +62,14 @@ const send = async (tabId: TabId, message: ToContentScript) => {
 const restrictedUrl = (url: string | undefined) =>
   url !== undefined &&
   RESTRICTED_URL_PREFIXES.some((prefix) => url.startsWith(prefix));
+
+const cancelPickQuietly = async (tabId: TabId) => {
+  try {
+    await send(tabId, { type: "cancel-pick" });
+  } catch (error) {
+    console.error("e2p: cancelling the picker failed", error);
+  }
+};
 
 const restoreQuietly = async (tabId: TabId) => {
   try {
@@ -75,9 +97,16 @@ const isolateAndPrint = async (tabId: TabId, selector: CssSelector) => {
 };
 
 const capture = async (tabId: TabId, title: string | undefined) => {
+  advance(tabId, { type: "picker-opened" });
+
   const picked = await send(tabId, { type: "pick" });
 
-  if (picked.type !== "picked") {
+  const effect = advance(tabId, {
+    type: "pick-ended",
+    picked: picked.type === "picked",
+  });
+
+  if (picked.type !== "picked" || effect !== "capture") {
     return { kind: "cancelled" } satisfies SessionResult;
   }
 
@@ -140,19 +169,29 @@ const runCatching = async (tabId: TabId) => {
   }
 };
 
-export const startSession = async (tabId: TabId) => {
-  if (activeTabs.has(tabId)) {
-    return { kind: "busy" } satisfies SessionResult;
-  }
-
-  activeTabs.add(tabId);
-
+const runSession = async (tabId: TabId) => {
   try {
     const result: SessionResult = await runCatching(tabId);
     await report(tabId, result);
 
     return result;
   } finally {
-    activeTabs.delete(tabId);
+    advance(tabId, { type: "session-ended" });
   }
+};
+
+export const startSession = async (tabId: TabId) => {
+  const effect = advance(tabId, { type: "toolbar-clicked" });
+
+  if (effect === "start-session") {
+    return await runSession(tabId);
+  }
+
+  if (effect === "cancel-pick") {
+    await cancelPickQuietly(tabId);
+
+    return { kind: "cancelled" } satisfies SessionResult;
+  }
+
+  return { kind: "busy" } satisfies SessionResult;
 };

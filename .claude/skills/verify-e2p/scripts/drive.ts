@@ -6,6 +6,7 @@ import { parseArgs } from "node:util";
 import type { BrowserContext, Page, Worker } from "playwright-core";
 import { z } from "zod";
 
+import { PICKER_HINT } from "../../../../lib/content/hint.ts";
 import { fixtureUrl } from "./lib/fixture-server.ts";
 import {
   connect,
@@ -14,17 +15,20 @@ import {
   readState,
 } from "./lib/instance.ts";
 import { judgeExtensionPdf } from "./lib/judge.ts";
+import { runToolOrThrow } from "./lib/tools.ts";
 
 const DOWNLOAD_TIMEOUT_MS = 30_000;
 const POLL_MS = 200;
 const PDF_MAGIC = "%PDF-";
-const JOURNEYS = ["save", "cancel"] as const;
+const JOURNEYS = ["save", "cancel", "toolbar-cancel"] as const;
+const WHITESPACE = /\s+/gu;
 
 type Journey = (typeof JOURNEYS)[number];
 
 const USAGE = `usage:
   drive.ts save   --fixture <file> --hover <selector> [--up <n>] [--down <n>] [--scroll-to <selector>] [--position <x,y>] [--target <css>] [--no-padding]
-  drive.ts cancel --fixture <file> --hover <selector> [--scroll-to <selector>]`;
+  drive.ts cancel --fixture <file> --hover <selector> [--scroll-to <selector>]
+  drive.ts toolbar-cancel --fixture <file> --hover <selector> [--scroll-to <selector>]`;
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -179,6 +183,34 @@ const startSession = async (worker: Worker, url: string) =>
     }, url)
   );
 
+const hintShown = async (page: Page) => {
+  const cdp = await page.context().newCDPSession(page);
+
+  try {
+    const { root } = await cdp.send("DOM.getDocument", {
+      depth: -1,
+      pierce: true,
+    });
+
+    const pending = [root];
+
+    for (let node = pending.pop(); node; node = pending.pop()) {
+      if (node.nodeValue === PICKER_HINT) {
+        return true;
+      }
+
+      pending.push(...(node.children ?? []), ...(node.shadowRoots ?? []));
+    }
+
+    return false;
+  } finally {
+    await cdp.detach();
+  }
+};
+
+const pdfText = (pdfPath: string) =>
+  runToolOrThrow("pdftotext", [pdfPath, "-"]).replaceAll(WHITESPACE, "");
+
 const closeTabsAt = async (context: BrowserContext, url: string) => {
   await Promise.all(
     context
@@ -206,6 +238,7 @@ interface DriveReport {
   readonly outDir: string;
   viewport?: ViewState["viewport"];
   result?: z.infer<typeof sessionResultSchema>;
+  toggleResult?: z.infer<typeof sessionResultSchema>;
   scrollBefore?: ViewState["scroll"];
   scrollAfter?: ViewState["scroll"];
   downloadsAdded?: number;
@@ -262,10 +295,18 @@ try {
   await pressRepeatedly(page, "ArrowUp", Number(values.up));
   await pressRepeatedly(page, "ArrowDown", Number(values.down));
   await page.screenshot({ path: path.join(outDir, "picking.png") });
+  const hintWasShown = await hintShown(page);
 
-  await (journey === "save"
-    ? hovered.click(pointer)
-    : page.keyboard.press("Escape"));
+  if (journey === "save") {
+    await hovered.click(pointer);
+  }
+
+  if (journey === "cancel") {
+    await page.keyboard.press("Escape");
+  }
+
+  const toggleResult =
+    journey === "toolbar-cancel" ? await startSession(worker, url) : undefined;
 
   const result = await session;
   const after = await viewState(page);
@@ -277,6 +318,7 @@ try {
   Object.assign(report, {
     viewport,
     result,
+    toggleResult,
     scrollBefore: before.scroll,
     scrollAfter: after.scroll,
     downloadsAdded: downloadsAfter - downloadsBefore,
@@ -294,13 +336,28 @@ try {
       `before ${JSON.stringify(before.scroll)}, after ${JSON.stringify(after.scroll)}`
     ),
     check(
+      "hint-shown",
+      hintWasShown,
+      `the picker's shadow root held the text ${JSON.stringify(PICKER_HINT)} while picking`
+    ),
+    check(
       "overlay-removed",
       !after.overlayPresent,
       "no e2p-picker element is left on the page"
     )
   );
 
-  if (journey === "cancel") {
+  if (journey === "toolbar-cancel") {
+    checks.push(
+      check(
+        "toggle-cancelled",
+        toggleResult?.kind === "cancelled",
+        `the second e2pStartSession call returned ${JSON.stringify(toggleResult)}`
+      )
+    );
+  }
+
+  if (journey !== "save") {
     checks.push(
       check(
         "cancelled",
@@ -345,6 +402,18 @@ try {
         `chrome.downloads reports ${JSON.stringify(item)}`
       )
     );
+
+    if (saved) {
+      const hintFree = PICKER_HINT.replaceAll(WHITESPACE, "");
+
+      checks.push(
+        check(
+          "hint-absent",
+          !pdfText(pdfPath).includes(hintFree),
+          "the PDF text does not contain the picker hint"
+        )
+      );
+    }
 
     if (saved && values.target !== undefined) {
       const { verdict, text } = await judgeExtensionPdf({
