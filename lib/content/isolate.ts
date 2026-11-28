@@ -7,11 +7,39 @@ const FRAME_TIMEOUT_MS = 100;
 
 type Isolatable = HTMLElement | SVGSVGElement;
 
+interface ScrollPosition {
+  readonly scroller: Element | Window;
+  readonly left: number;
+  readonly top: number;
+}
+
+const scrolledAncestors = (target: Element) => {
+  const positions: ScrollPosition[] = [
+    { scroller: window, left: scrollX, top: scrollY },
+  ];
+
+  let element = target.parentElement;
+
+  while (element) {
+    if (element.scrollTop !== 0 || element.scrollLeft !== 0) {
+      positions.push({
+        scroller: element,
+        left: element.scrollLeft,
+        top: element.scrollTop,
+      });
+    }
+
+    element = element.parentElement;
+  }
+
+  return positions;
+};
+
 interface Applied {
   readonly style: HTMLStyleElement;
   readonly target: Isolatable;
   readonly targetStyle: string | null;
-  readonly scroll: { readonly left: number; readonly top: number };
+  readonly scroll: readonly ScrollPosition[];
 }
 
 let applied: Applied | undefined;
@@ -75,7 +103,10 @@ export const restore = () => {
     applied.target.setAttribute("style", applied.targetStyle);
   }
 
-  scrollTo({ ...applied.scroll, behavior: "instant" });
+  for (const { scroller, left, top } of applied.scroll) {
+    scroller.scrollTo({ left, top, behavior: "instant" });
+  }
+
   applied = undefined;
 };
 
@@ -109,7 +140,7 @@ export const isolate = async (selector: CssSelector) => {
     style,
     target,
     targetStyle: target.getAttribute("style"),
-    scroll: { left: scrollX, top: scrollY },
+    scroll: scrolledAncestors(target),
   };
   mark(target);
   (document.head ?? document.documentElement).append(style);

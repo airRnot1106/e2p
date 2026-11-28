@@ -269,6 +269,37 @@ test("saving an element below the fold leaves the page and its scroll position a
   );
 });
 
+test("saving an element inside a scrolled container leaves the container's scroll position as it was", async ({
+  context,
+  serviceWorker,
+}) => {
+  const page = await context.newPage();
+  const url = await openFixture(page, "inner-scroll.html");
+  const card = page.getByText("内側のカード", { exact: true });
+  await card.scrollIntoViewIfNeeded();
+
+  const mainScroll = async () =>
+    await page.evaluate(() => {
+      const main = document.querySelector("main");
+
+      return { x: main?.scrollLeft, y: main?.scrollTop };
+    });
+
+  const scrollBefore = await mainScroll();
+  expect(scrollBefore.y).toBeGreaterThan(0);
+
+  const session = startSession(serviceWorker, url);
+  await waitForPickerOverlay(page);
+
+  await card.hover();
+  await page.keyboard.press("ArrowUp");
+  await card.click();
+
+  const result = await session;
+  expect(result.kind).toBe("saved");
+  expect(await mainScroll()).toStrictEqual(scrollBefore);
+});
+
 test("picking a path inside an inline SVG icon saves the icon as a one-page PDF", async ({
   context,
   serviceWorker,
