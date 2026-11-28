@@ -10,7 +10,8 @@
     "test": "vitest run",
     "check": "ultracite check",
     "fix": "ultracite fix",
-    "prepare": "lefthook install"
+    "prepare": "lefthook install",
+    "icons": "scripts/render-icons.sh"
   },
   "dependencies": {
     "pdf-lib": "1.17.1",
