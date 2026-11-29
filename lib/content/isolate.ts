@@ -1,14 +1,13 @@
 import { CROP_PADDING_PX } from "../crop-padding";
 import type { CssSelector, ToServiceWorker } from "../types";
-import { frozenHeightPx } from "./frozen-height";
 
 const HIDE = "data-e2p-hide";
 const ANCESTOR = "data-e2p-ancestor";
 const TARGET = "data-e2p-isolated";
 const FRAME_TIMEOUT_MS = 100;
-const FROZEN_PROPERTIES = ["height", "min-height", "max-height"] as const;
-const UNFROZEN_DISPLAYS = new Set(["inline", "contents", "none"]);
-const PX_SUFFIX = /px$/u;
+
+// WARNING: pinning height as well stops a last child's bottom margin from collapsing through its parent, which moves the content below
+const FROZEN_PROPERTIES = ["min-height", "max-height"] as const;
 
 type Isolatable = HTMLElement | SVGSVGElement;
 
@@ -152,38 +151,28 @@ const placeAtPadding = (target: Isolatable, style: HTMLStyleElement) => {
   }
 };
 
-// WARNING: computed padding and border widths come back as strings such as "16px", which Number() alone turns into NaN
-const pxValue = (value: string) => Number(value.replace(PX_SUFFIX, ""));
+// WARNING: a table's computed height includes its caption while the height it takes does not, so freezing it grows it by the caption
+const frozenHeight = (element: HTMLElement) => {
+  const { display, height } = getComputedStyle(element);
 
-// WARNING: a transformed box's client rect is not its layout height, and a table's includes its caption while its height does not
-const isFreezable = (style: CSSStyleDeclaration) =>
-  !UNFROZEN_DISPLAYS.has(style.display) &&
-  !style.display.includes("table") &&
-  style.transform === "none";
-
-const frozenHeight = (element: HTMLElement, style: CSSStyleDeclaration) =>
-  frozenHeightPx({
-    borderBoxHeight: element.getBoundingClientRect().height,
-    boxSizing: style.boxSizing,
-    paddingTop: pxValue(style.paddingTop),
-    paddingBottom: pxValue(style.paddingBottom),
-    borderTop: pxValue(style.borderTopWidth),
-    borderBottom: pxValue(style.borderBottomWidth),
-  });
+  return display.includes("table") || !height.endsWith("px")
+    ? undefined
+    : height;
+};
 
 // WARNING: printing resolves vh against the paper, which is as tall as the element, so a box sized by the viewport grows past the paper on every reprint
 const freezeHeights = (target: Isolatable) => {
-  const measured: { element: HTMLElement; height: number }[] = [];
+  const measured: { element: HTMLElement; height: string }[] = [];
 
   for (const element of [target, ...target.querySelectorAll("*")]) {
     if (!(element instanceof HTMLElement)) {
       continue;
     }
 
-    const style = getComputedStyle(element);
+    const height = frozenHeight(element);
 
-    if (isFreezable(style)) {
-      measured.push({ element, height: frozenHeight(element, style) });
+    if (height !== undefined) {
+      measured.push({ element, height });
     }
   }
 
@@ -193,7 +182,7 @@ const freezeHeights = (target: Isolatable) => {
     saved.push({ element, style: element.getAttribute("style") });
 
     for (const property of FROZEN_PROPERTIES) {
-      element.style.setProperty(property, `${height}px`, "important");
+      element.style.setProperty(property, height, "important");
     }
   }
 
