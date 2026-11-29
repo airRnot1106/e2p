@@ -6,6 +6,9 @@ const ANCESTOR = "data-e2p-ancestor";
 const TARGET = "data-e2p-isolated";
 const FRAME_TIMEOUT_MS = 100;
 
+// WARNING: pinning height as well stops a last child's bottom margin from collapsing through its parent, which moves the content below
+const FROZEN_PROPERTIES = ["min-height", "max-height"] as const;
+
 type Isolatable = HTMLElement | SVGSVGElement;
 
 interface ScrollPosition {
@@ -36,9 +39,15 @@ const scrolledAncestors = (target: Element) => {
   return positions;
 };
 
+interface InlineStyle {
+  readonly element: HTMLElement;
+  readonly style: string | null;
+}
+
 interface Applied {
   readonly style: HTMLStyleElement;
   readonly scroll: readonly ScrollPosition[];
+  readonly inline: readonly InlineStyle[];
 }
 
 let applied: Applied | undefined;
@@ -96,6 +105,15 @@ export const restore = () => {
 
   applied.style.remove();
 
+  for (const { element, style } of applied.inline) {
+    if (style === null) {
+      // WARNING: Blink writes a style changed through CSSOM back to the attribute lazily, so removeAttribute leaves style="" behind
+      element.toggleAttribute("style", false);
+    } else {
+      element.setAttribute("style", style);
+    }
+  }
+
   for (const { scroller, left, top } of applied.scroll) {
     scroller.scrollTo({ left, top, behavior: "instant" });
   }
@@ -133,6 +151,44 @@ const placeAtPadding = (target: Isolatable, style: HTMLStyleElement) => {
   }
 };
 
+// WARNING: a table's computed height includes its caption while the height it takes does not, so freezing it grows it by the caption
+const frozenHeight = (element: HTMLElement) => {
+  const { display, height } = getComputedStyle(element);
+
+  return display.includes("table") || !height.endsWith("px")
+    ? undefined
+    : height;
+};
+
+// WARNING: printing resolves vh against the paper, which is as tall as the element, so a box sized by the viewport grows past the paper on every reprint
+const freezeHeights = (target: Isolatable) => {
+  const measured: { element: HTMLElement; height: string }[] = [];
+
+  for (const element of [target, ...target.querySelectorAll("*")]) {
+    if (!(element instanceof HTMLElement)) {
+      continue;
+    }
+
+    const height = frozenHeight(element);
+
+    if (height !== undefined) {
+      measured.push({ element, height });
+    }
+  }
+
+  const saved: InlineStyle[] = [];
+
+  for (const { element, height } of measured) {
+    saved.push({ element, style: element.getAttribute("style") });
+
+    for (const property of FROZEN_PROPERTIES) {
+      element.style.setProperty(property, height, "important");
+    }
+  }
+
+  return saved;
+};
+
 const paddedCrop = (rect: DOMRect) => {
   const left = Math.max(0, rect.left + scrollX - CROP_PADDING_PX.left);
 
@@ -168,15 +224,14 @@ export const isolate = async (selector: CssSelector) => {
   const style = document.createElement("style");
   style.textContent = isolationCss(width);
 
-  applied = {
-    style,
-    scroll: scrolledAncestors(target),
-  };
+  const scroll = scrolledAncestors(target);
+  applied = { style, scroll, inline: [] };
   mark(target);
   (document.head ?? document.documentElement).append(style);
 
   await nextFrame();
   await nextFrame();
+  applied = { style, scroll, inline: freezeHeights(target) };
   placeAtPadding(target, style);
 
   const crop = paddedCrop(target.getBoundingClientRect());
