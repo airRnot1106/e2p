@@ -129,7 +129,10 @@ const report = async (tabId: TabId, result: SessionResult) => {
     return;
   }
 
-  console.error("e2p: saving the element failed", result.error);
+  // WARNING: the extensions page shows a plain object as [object Object], so the error goes in as text
+  console.error(
+    `e2p: saving the element failed ${JSON.stringify(result.error)}`
+  );
 
   try {
     await browser.action.setBadgeText({ tabId, text: "!" });
