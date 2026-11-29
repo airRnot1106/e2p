@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>viewport-height</title>
+<style>
+  body {
+    font-family: -apple-system, "Hiragino Sans", sans-serif;
+    margin: 0;
+  }
+  article {
+    width: 640px;
+    margin: 40px auto;
+    background: hsl(210, 60%, 92%);
+  }
+  .cover {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    min-height: max(360px, 100vh - 500px);
+  }
+  .body {
+    height: 600px;
+    padding: 16px;
+    background: hsl(30, 80%, 88%);
+  }
+</style>
+<article>
+  <div class="cover">
+    <h1>大扉のタイトル</h1>
+    <p>画面の高さから決まる下限を持つ扉</p>
+  </div>
+  <div class="body">
+    <p>扉の下に続く本文</p>
+  </div>
+</article>

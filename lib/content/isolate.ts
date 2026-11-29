@@ -1,10 +1,14 @@
 import { CROP_PADDING_PX } from "../crop-padding";
 import type { CssSelector, ToServiceWorker } from "../types";
+import { frozenHeightPx } from "./frozen-height";
 
 const HIDE = "data-e2p-hide";
 const ANCESTOR = "data-e2p-ancestor";
 const TARGET = "data-e2p-isolated";
 const FRAME_TIMEOUT_MS = 100;
+const FROZEN_PROPERTIES = ["height", "min-height", "max-height"] as const;
+const UNFROZEN_DISPLAYS = new Set(["inline", "contents", "none"]);
+const PX_SUFFIX = /px$/u;
 
 type Isolatable = HTMLElement | SVGSVGElement;
 
@@ -36,9 +40,15 @@ const scrolledAncestors = (target: Element) => {
   return positions;
 };
 
+interface InlineStyle {
+  readonly element: HTMLElement;
+  readonly style: string | null;
+}
+
 interface Applied {
   readonly style: HTMLStyleElement;
   readonly scroll: readonly ScrollPosition[];
+  readonly inline: readonly InlineStyle[];
 }
 
 let applied: Applied | undefined;
@@ -96,6 +106,15 @@ export const restore = () => {
 
   applied.style.remove();
 
+  for (const { element, style } of applied.inline) {
+    if (style === null) {
+      // WARNING: Blink writes a style changed through CSSOM back to the attribute lazily, so removeAttribute leaves style="" behind
+      element.toggleAttribute("style", false);
+    } else {
+      element.setAttribute("style", style);
+    }
+  }
+
   for (const { scroller, left, top } of applied.scroll) {
     scroller.scrollTo({ left, top, behavior: "instant" });
   }
@@ -133,6 +152,54 @@ const placeAtPadding = (target: Isolatable, style: HTMLStyleElement) => {
   }
 };
 
+// WARNING: computed padding and border widths come back as strings such as "16px", which Number() alone turns into NaN
+const pxValue = (value: string) => Number(value.replace(PX_SUFFIX, ""));
+
+// WARNING: a transformed box's client rect is not its layout height, and a table's includes its caption while its height does not
+const isFreezable = (style: CSSStyleDeclaration) =>
+  !UNFROZEN_DISPLAYS.has(style.display) &&
+  !style.display.includes("table") &&
+  style.transform === "none";
+
+const frozenHeight = (element: HTMLElement, style: CSSStyleDeclaration) =>
+  frozenHeightPx({
+    borderBoxHeight: element.getBoundingClientRect().height,
+    boxSizing: style.boxSizing,
+    paddingTop: pxValue(style.paddingTop),
+    paddingBottom: pxValue(style.paddingBottom),
+    borderTop: pxValue(style.borderTopWidth),
+    borderBottom: pxValue(style.borderBottomWidth),
+  });
+
+// WARNING: printing resolves vh against the paper, which is as tall as the element, so a box sized by the viewport grows past the paper on every reprint
+const freezeHeights = (target: Isolatable) => {
+  const measured: { element: HTMLElement; height: number }[] = [];
+
+  for (const element of [target, ...target.querySelectorAll("*")]) {
+    if (!(element instanceof HTMLElement)) {
+      continue;
+    }
+
+    const style = getComputedStyle(element);
+
+    if (isFreezable(style)) {
+      measured.push({ element, height: frozenHeight(element, style) });
+    }
+  }
+
+  const saved: InlineStyle[] = [];
+
+  for (const { element, height } of measured) {
+    saved.push({ element, style: element.getAttribute("style") });
+
+    for (const property of FROZEN_PROPERTIES) {
+      element.style.setProperty(property, `${height}px`, "important");
+    }
+  }
+
+  return saved;
+};
+
 const paddedCrop = (rect: DOMRect) => {
   const left = Math.max(0, rect.left + scrollX - CROP_PADDING_PX.left);
 
@@ -168,15 +235,14 @@ export const isolate = async (selector: CssSelector) => {
   const style = document.createElement("style");
   style.textContent = isolationCss(width);
 
-  applied = {
-    style,
-    scroll: scrolledAncestors(target),
-  };
+  const scroll = scrolledAncestors(target);
+  applied = { style, scroll, inline: [] };
   mark(target);
   (document.head ?? document.documentElement).append(style);
 
   await nextFrame();
   await nextFrame();
+  applied = { style, scroll, inline: freezeHeights(target) };
   placeAtPadding(target, style);
 
   const crop = paddedCrop(target.getBoundingClientRect());
