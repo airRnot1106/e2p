@@ -1,12 +1,12 @@
 # Element taller than Chrome prints
 
-The user saves an element taller than 87380 CSS px, such as a whole book chapter. Chrome refuses to print paper taller than 65535 pt and answers `Printing failed`. The extension prints such an element at a smaller scale on smaller paper and enlarges the page afterwards, so the save succeeds with one page of the element's on-screen size.
+The user saves a very tall element, such as a whole book chapter. Chrome refuses to print paper taller than 65535 pt, which is 87380 CSS px, and answers `Printing failed`. The paper is as tall as the element plus its padding, and the extension prints paper above 80000 CSS px at a smaller scale and enlarges the page afterwards, so the save succeeds with one page of the element's on-screen size.
 
 ## Sub-features
 
 - `very-tall-one-page` saves an element taller than the paper limit as one page of its on-screen size.
 - `very-tall-in-place` keeps words and links at their on-screen positions down to the bottom of the element.
-- `very-tall-refused` ends with a `too-tall` error for an element taller than 800000 CSS px.
+- `very-tall-refused` ends with a `too-tall` error when the paper would be taller than 800000 CSS px.
 
 ## How to get to it (user POV)
 
