@@ -29,6 +29,7 @@ export type CaptureError =
   | { readonly kind: "target-gone"; readonly selector: CssSelector }
   | { readonly kind: "debugger-detached"; readonly reason: string }
   | { readonly kind: "page-count-mismatch"; readonly pages: number }
+  | { readonly kind: "too-tall"; readonly heightPx: number }
   | { readonly kind: "unexpected"; readonly message: string };
 
 export const toContentScriptSchema = z.discriminatedUnion("type", [

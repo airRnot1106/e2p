@@ -34,6 +34,7 @@ export const unpackedExtensionId = (dir: string) =>
 
 export const BACKGROUND_URL = `chrome-extension://${unpackedExtensionId(EXTENSION_DIR)}/background.js`;
 const SERVICE_WORKER_TIMEOUT_MS = 10_000;
+const SERVICE_WORKER_POLL_MS = 100;
 
 const stateSchema = z.object({
   profileDir: z.string(),
@@ -137,23 +138,41 @@ export const connect = async (state: InstanceState) => {
   return { browser, context };
 };
 
+const runningExtensionWorker = (context: BrowserContext) =>
+  context.serviceWorkers().find((worker) => worker.url() === BACKGROUND_URL);
+
+const waitForExtensionWorker = async (context: BrowserContext) => {
+  const deadline = Date.now() + SERVICE_WORKER_TIMEOUT_MS;
+
+  while (Date.now() < deadline) {
+    const worker = runningExtensionWorker(context);
+
+    if (worker) {
+      return worker;
+    }
+
+    // oxlint-disable-next-line no-await-in-loop -- each look at the list waits for the one before
+    await sleep(SERVICE_WORKER_POLL_MS);
+  }
+
+  throw new Error(
+    `the extension's service worker did not start within ${SERVICE_WORKER_TIMEOUT_MS} ms`
+  );
+};
+
+// WARNING: a worker that starts by itself between the connection and the wake-up emits no later serviceworker event, so the wake-up polls the list
 const wakeExtensionWorker = async (context: BrowserContext) => {
   const page = await context.newPage();
 
   try {
     const cdp = await context.newCDPSession(page);
 
-    const started = context.waitForEvent("serviceworker", {
-      predicate: (w) => w.url() === BACKGROUND_URL,
-      timeout: SERVICE_WORKER_TIMEOUT_MS,
-    });
-
     await cdp.send("ServiceWorker.enable");
     await cdp.send("ServiceWorker.startWorker", {
       scopeURL: new URL("/", BACKGROUND_URL).href,
     });
 
-    return await started;
+    return await waitForExtensionWorker(context);
   } finally {
     await page.close();
   }
@@ -161,11 +180,8 @@ const wakeExtensionWorker = async (context: BrowserContext) => {
 
 // WARNING: Chrome stops an idle MV3 service worker after about 30 seconds, and a CDP connection does not see a stopped one
 export const extensionWorker = async (context: BrowserContext) => {
-  const running = context
-    .serviceWorkers()
-    .find((worker) => worker.url() === BACKGROUND_URL);
-
-  const worker: Worker = running ?? (await wakeExtensionWorker(context));
+  const worker: Worker =
+    runningExtensionWorker(context) ?? (await wakeExtensionWorker(context));
 
   return worker;
 };

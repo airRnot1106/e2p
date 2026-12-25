@@ -45,6 +45,7 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 - [Inline SVG pick](./svg-pick.md) covers picking a path inside an inline SVG and saving the whole SVG.
 - [Padding around the element](./padding.md) covers the 16 px top and 8 px side padding and how it shrinks at the viewport edge.
 - [Element sized by the viewport height](./viewport-height.md) covers saving an element whose child takes its height from `vh`, which printing would otherwise stretch past one page.
+- [Element taller than Chrome prints](./very-tall.md) covers saving an element taller than Chrome's paper limit as one page of its on-screen size.
 
 ## Other fixtures
 

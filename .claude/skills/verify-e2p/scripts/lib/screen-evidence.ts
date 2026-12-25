@@ -1,4 +1,5 @@
 import type { BrowserContext, Frame, Locator, Page } from "playwright-core";
+import { PNG } from "pngjs";
 
 import type {
   Box,
@@ -6,7 +7,18 @@ import type {
   ScreenChar,
   ScreenEvidence,
 } from "../../../../../test/oracle/evidence.ts";
+import {
+  decodePng,
+  DEVICE_SCALE_FACTOR,
+} from "../../../../../test/oracle/visual.ts";
 import { nextFrames, openTarget, TARGET_SELECTOR } from "./page.ts";
+
+// WARNING: Chromium repeats the first 16384 device px in a screenshot taller than that
+const MAX_SCREENSHOT_DEVICE_PX = 16_384;
+
+const TILE_HEIGHT_PX = Math.floor(
+  MAX_SCREENSHOT_DEVICE_PX / DEVICE_SCALE_FACTOR
+);
 
 declare global {
   interface Window {
@@ -320,6 +332,70 @@ const collectFrameChars = async (frame: Frame) => {
   return await frame.locator("body").evaluate(collectVisibleChars, args);
 };
 
+const SCREENSHOT_OPTIONS = {
+  animations: "disabled",
+  caret: "hide",
+  scale: "device",
+} as const;
+
+const documentRect = async (target: Locator) =>
+  await target.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+
+    return {
+      x: Math.round(r.left + scrollX),
+      y: Math.round(r.top + scrollY),
+      width: Math.round(r.width),
+      height: Math.round(r.height),
+    };
+  });
+
+const screenshotInTiles = async (page: Page, target: Locator) => {
+  const rect = await documentRect(target);
+
+  const stitched = new PNG({
+    width: rect.width * DEVICE_SCALE_FACTOR,
+    height: rect.height * DEVICE_SCALE_FACTOR,
+  });
+
+  for (let top = 0; top < rect.height; top += TILE_HEIGHT_PX) {
+    // oxlint-disable-next-line no-await-in-loop -- the page takes one screenshot at a time
+    const bytes = await page.screenshot({
+      ...SCREENSHOT_OPTIONS,
+      fullPage: true,
+      clip: {
+        x: rect.x,
+        y: rect.y + top,
+        width: rect.width,
+        height: Math.min(TILE_HEIGHT_PX, rect.height - top),
+      },
+    });
+
+    const tile = decodePng(new Uint8Array(bytes));
+
+    PNG.bitblt(
+      tile,
+      stitched,
+      0,
+      0,
+      tile.width,
+      tile.height,
+      0,
+      top * DEVICE_SCALE_FACTOR
+    );
+  }
+
+  return PNG.sync.write(stitched);
+};
+
+const screenshotOf = async (page: Page, target: Locator) => {
+  const box = await target.boundingBox();
+
+  return box !== null && box.height > TILE_HEIGHT_PX
+    ? await screenshotInTiles(page, target)
+    : await target.screenshot(SCREENSHOT_OPTIONS);
+};
+
 const takeEvidenceFromPage = async (
   page: Page,
   url: string,
@@ -330,11 +406,7 @@ const takeEvidenceFromPage = async (
   await hideFixedOutsideTarget(target);
   await nextFrames(page);
 
-  const screenshot = await target.screenshot({
-    animations: "disabled",
-    caret: "hide",
-    scale: "device",
-  });
+  const screenshot = await screenshotOf(page, target);
 
   const facts = await target.evaluate(readTargetFacts);
 

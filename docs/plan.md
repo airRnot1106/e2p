@@ -224,7 +224,7 @@ Scroll containers are captured as seen on screen. In `fixed-sticky`, only the ro
   - `chrome://` and Web Store pages (`restricted-page`)
   - The element disappeared after selection (`target-gone`)
   - Cancel was pressed on the infobar (`debugger-detached`)
-  - Elements too tall for one page: measure the page dimension limit and split elements that exceed it
+  - Elements too tall for one page: Chrome prints paper up to 65535 pt (87380 CSS px). A taller element is printed at a smaller scale and enlarged afterwards, and an element that needs a scale below 0.1, at about 800000 CSS px, ends with `too-tall`
 - [ ] live: one fixture per case. The extension shows an error, and no marks or `<style>` remain on the page
 - [ ] perf: not applicable
 

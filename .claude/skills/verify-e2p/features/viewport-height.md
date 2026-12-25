@@ -28,6 +28,6 @@ Preconditions:
 
 ## Gotchas
 
-- The cover uses `min-height: max(360px, 100vh - 500px)`, not `100vh`. The judge takes the screen side in a separate tab whose viewport height differs from the driven tab's, so a box that follows the viewport on screen would differ between the two tabs and fail `single-page-fit` for a reason unrelated to the extension. The `max()` keeps the cover at 360 px on screen for any viewport up to 860 px tall, and still lets it grow on paper, which is about 1000 px tall.
+- The cover uses `min-height: max(360px, 100vh - 500px)`, not `100vh`. The judge takes the screen side in a separate tab whose viewport height differs from the driven tab's, so a box that follows the viewport on screen would differ between the two tabs and fail `single-page-fit` for a reason unrelated to the extension. The `max()` keeps the cover at 360 px on screen for any viewport up to 860 px tall, and still lets it grow on paper, which is 1129 px tall.
 - The extension freezes `min-height` and `max-height` only, from the computed `height`. Do not judge a change that also pins `height` by `single-page-fit` alone: the page size stays right while the words below a collapsing margin move, and only `words-in-place` catches it.
 - Real pages that hit this bug use plain `100vh`, as O'Reilly's reader does for a book's title pages. Verify those by hand in a browser; the fixture reproduces the mechanism, not that exact rule.

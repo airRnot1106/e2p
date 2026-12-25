@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>very-tall</title>
+<style>
+  body {
+    font-family: -apple-system, "Hiragino Sans", sans-serif;
+    margin: 0;
+    padding: 24px;
+    background: #fff;
+    color: #222;
+  }
+  article {
+    width: 480px;
+    border: 1px solid #ccc;
+    padding: 16px;
+  }
+  .gap {
+    height: 30000px;
+    background: hsl(210, 60%, 92%);
+  }
+</style>
+<article data-e2p-target>
+  <h1>とても長い記事</h1>
+  <p>先頭の段落。<a href="#end">末尾へ</a> The quick brown fox jumps over the lazy dog.</p>
+  <div class="gap"></div>
+  <p>中ほどの段落。<a href="https://example.com/middle">中ほどのリンク</a></p>
+  <div class="gap"></div>
+  <p>後半の段落。The quick brown fox jumps over the lazy dog.</p>
+  <div class="gap"></div>
+  <p id="end">末尾の段落。<a href="https://example.com/bottom">末尾のリンク</a></p>
+</article>
