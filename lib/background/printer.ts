@@ -5,7 +5,8 @@ import { z } from "zod";
 
 import type { CaptureError, IsolatedLayout, TabId } from "../types";
 import { cropToRect } from "./crop";
-import { MAX_ELEMENT_HEIGHT_PX, paperFor } from "./paper";
+import { enlargePages } from "./enlarge";
+import { paperFor } from "./paper";
 import type { Paper } from "./paper";
 
 const REPRINT_SLACK_PX = 300;
@@ -83,9 +84,7 @@ const printOnce = async (target: Debuggee, paper: Paper) => {
   const doc = await PDFDocument.load(data);
 
   if (paper.scale !== 1) {
-    for (const page of doc.getPages()) {
-      page.scale(1 / paper.scale, 1 / paper.scale);
-    }
+    enlargePages(doc, 1 / paper.scale);
   }
 
   return doc;
@@ -102,11 +101,7 @@ const printUntilOnePage = async (
   if (paper === undefined) {
     return {
       kind: "error",
-      error: {
-        kind: "too-tall",
-        heightPx,
-        maxHeightPx: MAX_ELEMENT_HEIGHT_PX,
-      },
+      error: { kind: "too-tall", heightPx },
     } satisfies PrintResult;
   }
 
