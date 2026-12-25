@@ -5,8 +5,9 @@ import { z } from "zod";
 
 import type { CaptureError, IsolatedLayout, TabId } from "../types";
 import { cropToRect } from "./crop";
+import { MAX_ELEMENT_HEIGHT_PX, paperFor } from "./paper";
+import type { Paper } from "./paper";
 
-const CSS_PX_PER_INCH = 96;
 const REPRINT_SLACK_PX = 300;
 const MAX_REPRINTS = 2;
 const PROTOCOL_VERSION = "1.3";
@@ -64,16 +65,13 @@ const withDebugger = async (
   }
 };
 
-const printOnce = async (
-  target: Debuggee,
-  widthPx: number,
-  heightPx: number
-) => {
+const printOnce = async (target: Debuggee, paper: Paper) => {
   const { data } = printToPdfResultSchema.parse(
     await browser.debugger.sendCommand(target, "Page.printToPDF", {
       printBackground: true,
-      paperWidth: widthPx / CSS_PX_PER_INCH,
-      paperHeight: heightPx / CSS_PX_PER_INCH,
+      paperWidth: paper.widthInches,
+      paperHeight: paper.heightInches,
+      scale: paper.scale,
       marginTop: 0,
       marginBottom: 0,
       marginLeft: 0,
@@ -82,7 +80,15 @@ const printOnce = async (
     })
   );
 
-  return await PDFDocument.load(data);
+  const doc = await PDFDocument.load(data);
+
+  if (paper.scale !== 1) {
+    for (const page of doc.getPages()) {
+      page.scale(1 / paper.scale, 1 / paper.scale);
+    }
+  }
+
+  return doc;
 };
 
 const printUntilOnePage = async (
@@ -90,11 +96,21 @@ const printUntilOnePage = async (
   layout: IsolatedLayout,
   reprints: number
 ) => {
-  const doc = await printOnce(
-    target,
-    layout.paperWidthPx,
-    layout.paperHeightPx + reprints * REPRINT_SLACK_PX
-  );
+  const heightPx = layout.paperHeightPx + reprints * REPRINT_SLACK_PX;
+  const paper = paperFor(layout.paperWidthPx, heightPx);
+
+  if (paper === undefined) {
+    return {
+      kind: "error",
+      error: {
+        kind: "too-tall",
+        heightPx,
+        maxHeightPx: MAX_ELEMENT_HEIGHT_PX,
+      },
+    } satisfies PrintResult;
+  }
+
+  const doc = await printOnce(target, paper);
 
   const pages = doc.getPageCount();
 
